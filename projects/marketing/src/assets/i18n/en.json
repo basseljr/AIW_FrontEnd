@@ -1,0 +1,446 @@
+{
+  "nav": {
+    "features": "Features",
+    "pricing": "Pricing",
+    "templates": "Templates",
+    "about": "About",
+    "contact": "Contact",
+    "get_started": "Get Started",
+    "login": "Login",
+    "lang_toggle": "عربي",
+    "menu_toggle": "Toggle menu"
+  },
+  "footer": {
+    "tagline": "Your business, online in 24 hours.",
+    "quick_links": "Quick Links",
+    "legal": "Legal",
+    "terms": "Terms of Service",
+    "privacy": "Privacy Policy",
+    "copyright": "© {{year}} Numu. All rights reserved.",
+    "social": "Follow us"
+  },
+  "home": {
+    "hero": {
+      "badge": "Now accepting early partners",
+      "headline_1": "Your Business",
+      "headline_accent": "Online",
+      "headline_2": "in 24 Hours.",
+      "subheadline": "Professional website, online ordering, and powerful management tools — built for GCC businesses. Restaurant, retail, or service.",
+      "cta_primary": "Start for Free",
+      "cta_secondary": "See Templates"
+    },
+    "proof": {
+      "businesses": "Businesses launched",
+      "orders": "Orders processed",
+      "cities": "Cities covered"
+    },
+    "types": {
+      "label": "Built for your business",
+      "title": "One platform, every business type",
+      "sub": "Whether you run a restaurant, a retail shop, or a service business — Numu has the right template and tools for you.",
+      "restaurant": {
+        "name": "Restaurant",
+        "desc": "Full menu management, online ordering, kitchen display system, and table reservations.",
+        "f1": "Digital menu with Arabic & English",
+        "f2": "Real-time kitchen orders",
+        "f3": "Delivery & pickup support"
+      },
+      "retail": {
+        "name": "Retail",
+        "desc": "Product catalog, inventory management, shopping cart, and fulfillment tools.",
+        "f1": "Product catalog management",
+        "f2": "Inventory tracking",
+        "f3": "Loyalty program"
+      },
+      "service": {
+        "name": "Services",
+        "desc": "Appointment booking, staff scheduling, service catalog, and customer accounts.",
+        "f1": "Online appointment booking",
+        "f2": "Staff calendar management",
+        "f3": "Service packages & pricing"
+      }
+    },
+    "how": {
+      "label": "Simple process",
+      "title": "Live in four steps",
+      "step1": { "title": "Sign up", "desc": "Create your account and tell us about your business in minutes." },
+      "step2": { "title": "Choose a template", "desc": "Pick the design that fits your brand from our curated collection." },
+      "step3": { "title": "Add your content", "desc": "Upload your products, services, photos, and business details." },
+      "step4": { "title": "Go live", "desc": "Your website goes live on your custom domain within 24 hours." }
+    },
+    "features": {
+      "label": "Everything included",
+      "title": "All the tools you need",
+      "sub": "No plugins, no add-ons. Every feature you need is built in and ready to use from day one.",
+      "f1": { "title": "Custom Domain", "desc": "Your own .com or .app domain, SSL included." },
+      "f2": { "title": "Product Catalog", "desc": "Unlimited products with images, variants, and pricing." },
+      "f3": { "title": "Secure Payments", "desc": "Accept cards via MyFatoorah, Tap, or cash on delivery." },
+      "f4": { "title": "Analytics Dashboard", "desc": "Revenue, orders, and customer insights at a glance." },
+      "f5": { "title": "Bilingual (AR/EN)", "desc": "Full Arabic RTL support with intelligent switching." },
+      "f6": { "title": "Real-time Updates", "desc": "Live order status, kitchen display, and notifications." },
+      "f7": { "title": "Mobile Staff App", "desc": "Manage orders and inventory from your phone." },
+      "f8": { "title": "Enterprise Security", "desc": "Bank-grade encryption and GDPR-ready compliance." }
+    },
+    "templates": {
+      "label": "Ready-made templates",
+      "title": "Professional designs out of the box",
+      "sub": "Each template is crafted specifically for its business type, with bilingual support built in.",
+      "restaurant": { "name": "Restaurant Template", "desc": "Dark, atmospheric design perfect for food businesses. Menu-forward layout with rich photography support." },
+      "retail": { "name": "Retail Template", "desc": "Clean, modern storefront with product grid focus, wishlist, and quick-buy flows." },
+      "service": { "name": "Service Template", "desc": "Professional booking-centric design with staff profiles and service packages." },
+      "cta": "See all templates"
+    },
+    "pricing": {
+      "label": "Flexible pricing",
+      "title": "Start free, grow with us",
+      "sub": "Choose subscription pricing or our zero-upfront commission model.",
+      "subscription": {
+        "name": "Subscription",
+        "desc": "Fixed monthly fee, all features included. Best for growing businesses.",
+        "from": "From",
+        "period": "/ mo"
+      },
+      "commission": {
+        "name": "Commission",
+        "desc": "No monthly fee. We take a small % of each order. Best for early-stage businesses.",
+        "free": "Free to start",
+        "detail": "3% per order"
+      },
+      "cta": "View full pricing"
+    },
+    "cta": {
+      "title": "Ready to go online?",
+      "sub": "Join hundreds of GCC businesses already growing with Numu. Sign up today and go live in 24 hours.",
+      "primary": "Get Started Free",
+      "secondary": "Talk to us"
+    }
+  },
+  "features": {
+    "label": "Platform features",
+    "title": "Everything your business needs",
+    "sub": "Built specifically for GCC businesses with Arabic-first design and local payment support.",
+    "tabs": {
+      "all": "All Features",
+      "restaurant": "Restaurant",
+      "retail": "Retail",
+      "service": "Services"
+    },
+    "list": {
+      "storefront": {
+        "title": "Custom Storefront",
+        "desc": "A fully branded website on your own domain, optimized for mobile and search engines.",
+        "b1": "Custom domain (yourname.com)",
+        "b2": "SSL certificate included",
+        "b3": "SEO-optimized pages"
+      },
+      "catalog": {
+        "title": "Product & Menu Catalog",
+        "desc": "Manage unlimited products, categories, and variants with ease.",
+        "b1": "Unlimited products & categories",
+        "b2": "Image gallery and variants",
+        "b3": "Arabic & English names"
+      },
+      "payments": {
+        "title": "Local Payment Methods",
+        "desc": "Accept payments through all major GCC gateways with zero setup hassle.",
+        "b1": "MyFatoorah, Tap, KNET",
+        "b2": "Cash on delivery",
+        "b3": "Automatic receipt emails"
+      },
+      "analytics": {
+        "title": "Analytics & Reports",
+        "desc": "Understand your business performance with clear, actionable metrics.",
+        "b1": "Revenue charts & trends",
+        "b2": "Best-selling products",
+        "b3": "Customer acquisition data"
+      },
+      "bilingual": {
+        "title": "Bilingual Arabic/English",
+        "desc": "Full RTL Arabic support baked in from the first day.",
+        "b1": "Automatic RTL switching",
+        "b2": "Arabic & English content",
+        "b3": "Locale-aware formatting"
+      },
+      "kds": {
+        "title": "Kitchen Display System",
+        "desc": "Real-time order management for your kitchen staff.",
+        "b1": "Live order feed on screen",
+        "b2": "Preparation time tracking",
+        "b3": "Station-based routing"
+      },
+      "booking": {
+        "title": "Appointment Booking",
+        "desc": "Let customers book services online around the clock.",
+        "b1": "Online 24/7 booking",
+        "b2": "Staff calendar & availability",
+        "b3": "Automated reminders"
+      },
+      "loyalty": {
+        "title": "Loyalty Program",
+        "desc": "Keep customers coming back with points, rewards, and coupons.",
+        "b1": "Points per purchase",
+        "b2": "Coupon management",
+        "b3": "VIP tier system"
+      },
+      "mobile": {
+        "title": "Staff Mobile App",
+        "desc": "Manage orders, inventory, and customers from your smartphone.",
+        "b1": "iOS and Android app",
+        "b2": "Push notifications",
+        "b3": "Offline-capable"
+      }
+    },
+    "cta": {
+      "title": "Start your free trial today",
+      "sub": "No credit card required. Get your business online in 24 hours.",
+      "btn": "Get Started Free"
+    }
+  },
+  "pricing": {
+    "label": "Simple pricing",
+    "title": "Plans that grow with you",
+    "sub": "No hidden fees. No long-term contracts. Cancel anytime.",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "save": "Save 20%",
+    "mo": "mo",
+    "popular": "Most Popular",
+    "billed_annually": "Billed annually",
+    "get_started": "Get Started",
+    "models": {
+      "title": "Two ways to get started",
+      "subscription": {
+        "name": "Subscription Model",
+        "desc": "Pay a fixed monthly fee and get access to all features. Predictable costs for growing businesses."
+      },
+      "commission": {
+        "name": "Commission Model",
+        "desc": "No upfront cost. We earn when you earn — just 3% per transaction. Perfect for new businesses."
+      }
+    },
+    "plans": {
+      "title": "Choose your plan",
+      "basic": {
+        "name": "Basic",
+        "desc": "Perfect for getting started",
+        "f1": "1 custom domain",
+        "f2": "Up to 50 products",
+        "f3": "200 orders/month",
+        "f4": "2 staff accounts",
+        "f5": "Email support"
+      },
+      "pro": {
+        "name": "Pro",
+        "desc": "For growing businesses",
+        "f1": "1 custom domain",
+        "f2": "Up to 500 products",
+        "f3": "2,000 orders/month",
+        "f4": "10 staff accounts",
+        "f5": "Analytics dashboard",
+        "f6": "Priority email support"
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "desc": "For high-volume operations",
+        "f1": "Multiple domains",
+        "f2": "Unlimited products",
+        "f3": "Unlimited orders",
+        "f4": "Unlimited staff",
+        "f5": "Advanced analytics",
+        "f6": "Dedicated account manager"
+      }
+    },
+    "compare": {
+      "title": "Compare plans",
+      "feature": "Feature",
+      "products": "Products",
+      "orders": "Monthly orders",
+      "staff": "Staff accounts",
+      "analytics": "Analytics",
+      "custom_domain": "Custom domain",
+      "priority_support": "Priority support",
+      "unlimited": "Unlimited"
+    },
+    "commission_model": {
+      "title": "Zero upfront, grow first",
+      "desc": "Our commission model is designed for businesses just getting started. No monthly fee — we only earn when you do.",
+      "label": "per transaction"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "q1": "Can I switch between plans?",
+      "a1": "Yes, you can upgrade or downgrade your plan at any time. Changes take effect on your next billing cycle.",
+      "q2": "Is there a free trial?",
+      "a2": "We offer a 14-day free trial on all subscription plans. No credit card required to start.",
+      "q3": "What payment methods do you accept?",
+      "a3": "We accept all major GCC credit and debit cards, KNET, and bank transfers for annual plans.",
+      "q4": "Can I use my own domain?",
+      "a4": "Yes. All plans include a free subdomain (yourname.numu.app). Paid plans also support custom domains.",
+      "q5": "What happens to my data if I cancel?",
+      "a5": "Your data is yours. You can export everything before cancellation and we retain your data for 30 days after."
+    },
+    "cta": {
+      "title": "Ready to launch your business?",
+      "sub": "Join hundreds of GCC businesses already growing with Numu.",
+      "btn": "Start Free Trial"
+    }
+  },
+  "templates": {
+    "label": "Ready-made templates",
+    "title": "Pick your design, launch today",
+    "sub": "Every template is mobile-first, bilingual-ready, and fully customizable to match your brand.",
+    "filters": {
+      "all": "All",
+      "restaurant": "Restaurant",
+      "retail": "Retail",
+      "service": "Services"
+    },
+    "list": {
+      "restaurant": {
+        "name": "Amber — Restaurant",
+        "desc": "A dark, atmospheric design with warm amber tones. Perfect for upscale restaurants and cafes.",
+        "badge": "Restaurant"
+      },
+      "retail": {
+        "name": "Clarity — Retail",
+        "desc": "A clean, modern storefront with a focus on product photography and seamless checkout.",
+        "badge": "Retail"
+      },
+      "service": {
+        "name": "Apex — Services",
+        "desc": "A professional, trust-building design for service businesses. Booking-first layout.",
+        "badge": "Services"
+      }
+    },
+    "preview": "Preview",
+    "use": "Use This Template",
+    "cta": {
+      "title": "Don't see what you're looking for?",
+      "sub": "We build custom templates too. Get in touch and we'll design something just for your brand.",
+      "btn": "Contact Us"
+    }
+  },
+  "about": {
+    "label": "Our story",
+    "title": "Built in the GCC, for the GCC",
+    "sub": "We are a team of builders and operators who understand the unique challenges of running a business in the Gulf.",
+    "story": {
+      "label": "How it started",
+      "title": "Tired of tools that don't fit",
+      "p1": "We started Numu because we watched great local businesses struggle with software built for Western markets — tools with no Arabic support, no local payment integrations, and interfaces that ignored how GCC customers actually shop.",
+      "p2": "So we built what we wished existed: a platform designed from day one for Arabic and English, integrated with MyFatoorah and Tap, and built specifically for the restaurant, retail, and service businesses that define the GCC economy.",
+      "founded": "Founded",
+      "region": "Target region"
+    },
+    "mission": {
+      "label": "Our mission",
+      "statement": "\"To give every GCC business owner the digital tools to compete, grow, and delight their customers — in their own language, in their own market.\""
+    },
+    "values": {
+      "label": "What we believe",
+      "title": "Values that guide everything",
+      "speed": {
+        "title": "Speed",
+        "desc": "Your website should be live in 24 hours, not 24 days."
+      },
+      "reliability": {
+        "title": "Reliability",
+        "desc": "99.9% uptime. Your business runs — we make sure your site does too."
+      },
+      "regional": {
+        "title": "Regional focus",
+        "desc": "Built for GCC regulations, payment methods, and culture."
+      },
+      "simplicity": {
+        "title": "Simplicity",
+        "desc": "Powerful tools that anyone can use without technical knowledge."
+      }
+    },
+    "team": {
+      "label": "The team",
+      "title": "People behind Numu",
+      "sub": "A small but experienced team passionate about building great software for the region.",
+      "m1": { "name": "Ahmad Al-Khalid", "role": "CEO & Co-founder" },
+      "m2": { "name": "Sara Hassan", "role": "CTO & Co-founder" },
+      "m3": { "name": "Mohammed Rashid", "role": "Head of Design" },
+      "m4": { "name": "Layla Al-Ateeqi", "role": "Head of Customer Success" }
+    },
+    "cta": {
+      "title": "Join the Numu family",
+      "btn": "Get Started Free"
+    }
+  },
+  "contact": {
+    "label": "Get in touch",
+    "title": "We'd love to hear from you",
+    "sub": "Have a question? Want a demo? Or just want to say hello? Our team is here to help.",
+    "form": {
+      "name": "Full Name",
+      "name_ph": "Your full name",
+      "email": "Email Address",
+      "email_ph": "you@example.com",
+      "email_invalid": "Please enter a valid email address",
+      "phone": "Phone Number",
+      "phone_ph": "XXXXXXXXX",
+      "subject": "Subject",
+      "subject_ph": "How can we help?",
+      "message": "Message",
+      "message_ph": "Tell us what's on your mind...",
+      "submit": "Send Message",
+      "required": "This field is required"
+    },
+    "success": {
+      "title": "Message sent!",
+      "sub": "Thanks for reaching out. We'll get back to you within 1–2 business days.",
+      "again": "Send another message"
+    },
+    "info": {
+      "title": "Other ways to reach us",
+      "desc": "We typically respond within a few hours during business hours (Sunday–Thursday, 9am–6pm GST).",
+      "email_label": "Email",
+      "location_label": "Location",
+      "location": "Kuwait City, Kuwait"
+    },
+    "whatsapp": "Chat on WhatsApp"
+  },
+  "get_started": {
+    "label": "Join Numu",
+    "title": "Let's get your business online",
+    "sub": "Fill in the form below and we'll get your website ready within 24 hours.",
+    "progress": {
+      "form": "Your Details",
+      "success": "All Done!"
+    },
+    "form": {
+      "name": "Full Name",
+      "name_ph": "Your full name",
+      "email": "Email Address",
+      "email_ph": "you@example.com",
+      "email_invalid": "Please enter a valid email",
+      "phone": "Phone Number",
+      "phone_ph": "XXXXXXXXX",
+      "biz_name": "Business Name",
+      "biz_name_ph": "Your business name",
+      "biz_type": "Business Type",
+      "biz_type_other": "Other",
+      "site_name": "Preferred Website Name",
+      "site_name_ph": "mybusiness",
+      "lang_pref": "Preferred Language",
+      "lang_ar": "Arabic",
+      "lang_en": "English",
+      "lang_both": "Both",
+      "notes": "Additional Notes",
+      "notes_ph": "Anything else we should know? (optional)",
+      "consent": "I agree to the Terms of Service and Privacy Policy and consent to being contacted about my account.",
+      "consent_required": "You must accept the terms to continue",
+      "submit": "Submit Request",
+      "required": "This field is required"
+    },
+    "success": {
+      "title": "You're on the list!",
+      "sub": "We've received your request and will reach out within 24 hours to get your business online.",
+      "ref": "Reference Number:",
+      "next": "Keep an eye on your inbox — we'll be in touch soon."
+    }
+  }
+}

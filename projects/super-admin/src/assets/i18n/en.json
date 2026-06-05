@@ -240,6 +240,8 @@
     "search_placeholder": "Search by name or subdomain…",
     "load_error": "Couldn't load tenants.",
     "no_tenants": "No tenants match the current filters.",
+    "sandbox_badge": "Sandbox",
+    "no_payment_badge": "No Payment",
     "filter": {
       "all_status": "All statuses",
       "all_types": "All types",
@@ -353,6 +355,18 @@
       "re_verify": "Re-verify"
     }
   },
+  "tenant_detail": {
+    "payment_gateway_status": "Payment Gateway Status",
+    "payment_gateway": "Gateway",
+    "payment_mode": "Mode",
+    "live_mode": "Live",
+    "sandbox_mode": "Sandbox",
+    "enabled_methods": "Enabled Methods",
+    "last_payment": "Last Payment",
+    "total_transactions": "Total Transactions",
+    "no_payment_configured": "No payment gateway configured.",
+    "payment_loading": "Loading payment data…"
+  },
   "subscriptions": {
     "title": "Subscriptions",
     "subtitle": "All active subscriptions across the platform.",
@@ -391,6 +405,11 @@
     "generate": "Generate & send",
     "past_due_title": "Past due tenants — follow up",
     "search_placeholder": "Search by tenant or invoice #…",
+    "payment_health_title": "Payment Health",
+    "tenants_live_payment": "Tenants with Live Payment",
+    "tenants_on_sandbox": "Tenants on Sandbox",
+    "transactions_this_month": "Transactions This Month",
+    "refunds_this_month": "Refunds This Month",
     "metric": {
       "sub_revenue": "Subscription rev.",
       "comm_revenue": "Commission rev.",

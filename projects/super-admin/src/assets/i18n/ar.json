@@ -240,6 +240,8 @@
     "search_placeholder": "ابحث بالاسم أو النطاق الفرعي…",
     "load_error": "تعذر تحميل المستأجرين.",
     "no_tenants": "لا يوجد مستأجرون يطابقون عوامل التصفية.",
+    "sandbox_badge": "تجريبي",
+    "no_payment_badge": "لا دفع",
     "filter": {
       "all_status": "جميع الحالات",
       "all_types": "جميع الأنواع",
@@ -353,6 +355,18 @@
       "re_verify": "إعادة التحقق"
     }
   },
+  "tenant_detail": {
+    "payment_gateway_status": "حالة بوابة الدفع",
+    "payment_gateway": "البوابة",
+    "payment_mode": "الوضع",
+    "live_mode": "مباشر",
+    "sandbox_mode": "تجريبي",
+    "enabled_methods": "طرق الدفع المفعّلة",
+    "last_payment": "آخر دفعة",
+    "total_transactions": "إجمالي المعاملات",
+    "no_payment_configured": "لم يتم تكوين بوابة دفع.",
+    "payment_loading": "جارٍ تحميل بيانات الدفع…"
+  },
   "subscriptions": {
     "title": "الاشتراكات",
     "subtitle": "جميع الاشتراكات النشطة عبر المنصة.",
@@ -391,6 +405,11 @@
     "generate": "إنشاء وإرسال",
     "past_due_title": "مستأجرون متأخرون — متابعة",
     "search_placeholder": "ابحث بالمستأجر أو رقم الفاتورة…",
+    "payment_health_title": "صحة الدفع",
+    "tenants_live_payment": "مستأجرون بدفع مباشر",
+    "tenants_on_sandbox": "مستأجرون في الوضع التجريبي",
+    "transactions_this_month": "المعاملات هذا الشهر",
+    "refunds_this_month": "المستردات هذا الشهر",
     "metric": {
       "sub_revenue": "إيرادات الاشتراك",
       "comm_revenue": "إيرادات العمولة",

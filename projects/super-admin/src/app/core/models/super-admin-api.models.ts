@@ -152,6 +152,24 @@ export interface TenantListItem {
   createdAt: string;
   lastActiveAt: string | null;
   country: string | null;
+  paymentConfigured?: boolean;
+  isLiveModeEnabled?: boolean;
+}
+
+export interface TenantPaymentSummary {
+  gateway: string | null;
+  isLiveMode: boolean;
+  enabledMethods: string[];
+  lastPaymentAt: string | null;
+  lastPaymentAmount: number | null;
+  totalTransactions: number;
+}
+
+export interface PaymentHealthSummary {
+  tenantsWithLivePayment: number;
+  tenantsOnSandbox: number;
+  totalTransactionsThisMonth: number;
+  totalRefundsThisMonth: number;
 }
 
 export interface TenantDetail extends TenantListItem {

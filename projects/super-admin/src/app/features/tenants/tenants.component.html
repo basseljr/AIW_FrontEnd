@@ -73,6 +73,12 @@
             <tr>
               <td>
                 <a class="sa-tenants__name-link" [routerLink]="['/tenants', t.id]">{{ t.businessNameEn }}</a>
+                @if (!t.isLiveModeEnabled && t.paymentConfigured) {
+                  <span class="sa-badge sa-badge--amber sa-sandbox-badge">{{ 'tenants.sandbox_badge' | translate }}</span>
+                }
+                @if (!t.paymentConfigured) {
+                  <span class="sa-badge sa-badge--neutral sa-sandbox-badge">{{ 'tenants.no_payment_badge' | translate }}</span>
+                }
               </td>
               <td><span class="sa-tenants__slug numeric-identifier">{{ t.slug }}.ourplatform.com</span></td>
               <td><span class="sa-badge sa-badge--accent">{{ t.businessType }}</span></td>

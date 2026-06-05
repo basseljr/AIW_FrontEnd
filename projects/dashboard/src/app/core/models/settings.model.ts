@@ -14,9 +14,20 @@ export interface GeneralSettings {
 
 // ── Delivery Settings ──────────────────────────────────────────────────────────
 
+export interface DeliveryDistanceTier {
+  upToKm: number;
+  fee: number;
+}
+
 export interface DeliverySettings {
   minOrderAmount: number;
   freeDeliveryThreshold: number | null;
+  deliveryFeeType: 'flat' | 'distance' | 'free';
+  flatDeliveryFee: number | null;
+  maxDeliveryDistanceKm: number | null;
+  estimatedDeliveryMinutes: number | null;
+  distanceTiers: DeliveryDistanceTier[];
+  deliveryNotes: string | null;
 }
 
 // ── SEO Settings ───────────────────────────────────────────────────────────────
@@ -110,4 +121,46 @@ export interface PaymentMethod {
 
 export interface PaymentSettings {
   methods: PaymentMethod[];
+}
+
+// ── Staff & Access Settings ────────────────────────────────────────────────────
+
+export interface StaffAccessSettings {
+  defaultInviteRole: string;
+  requireEmailVerification: boolean;
+  autoApproveStaff: boolean;
+  sessionTimeoutMinutes: number;
+  restrictByIp: boolean;
+  allowedIpRanges: string[];
+}
+
+// ── Payment Gateway Configuration ─────────────────────────────────────────────
+
+export interface PaymentGatewayConfig {
+  id: string;
+  providerKey: 'myfatoorah' | 'tap';
+  isActive: boolean;
+  isLiveMode: boolean;
+  apiKeyMasked: string | null;
+  webhookSecretMasked: string | null;
+  merchantId: string | null;
+  enabledMethods: string[];
+  displayName: string | null;
+  sortOrder: number;
+}
+
+export interface PaymentGatewayConfigInput {
+  providerKey: 'myfatoorah' | 'tap';
+  isActive: boolean;
+  isLiveMode: boolean;
+  apiKey: string;
+  webhookSecret: string;
+  merchantId: string | null;
+  enabledMethods: string[];
+  displayName: string | null;
+}
+
+export interface PaymentConfigTestResult {
+  success: boolean;
+  message: string;
 }

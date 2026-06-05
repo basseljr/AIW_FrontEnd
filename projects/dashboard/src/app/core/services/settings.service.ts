@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { API_BASE_URL } from '@shared/api';
 import {
@@ -13,6 +14,10 @@ import {
   NotificationSettings,
   TaxSettings,
   PaymentSettings,
+  StaffAccessSettings,
+  PaymentGatewayConfig,
+  PaymentGatewayConfigInput,
+  PaymentConfigTestResult,
 } from '../models/settings.model';
 
 @Injectable({ providedIn: 'root' })
@@ -151,6 +156,51 @@ export class SettingsService {
     return this.http.put<PaymentSettings>(
       `${this.baseUrl}/tenant-admin/settings/payment-methods`,
       body,
+      { withCredentials: true },
+    );
+  }
+
+  getStaffAccess(): Observable<StaffAccessSettings> {
+    return this.http.get<StaffAccessSettings>(
+      `${this.baseUrl}/tenant-admin/settings/staff-access`,
+      { withCredentials: true },
+    );
+  }
+
+  updateStaffAccess(body: StaffAccessSettings): Observable<StaffAccessSettings> {
+    return this.http.put<StaffAccessSettings>(
+      `${this.baseUrl}/tenant-admin/settings/staff-access`,
+      body,
+      { withCredentials: true },
+    );
+  }
+
+  getPaymentConfigs(): Observable<PaymentGatewayConfig[]> {
+    return this.http.get<PaymentGatewayConfig[]>(
+      `${this.baseUrl}/tenant-admin/settings/payment-configs`,
+      { withCredentials: true },
+    ).pipe(catchError(() => of([])));
+  }
+
+  updatePaymentConfig(input: PaymentGatewayConfigInput): Observable<PaymentGatewayConfig> {
+    return this.http.put<PaymentGatewayConfig>(
+      `${this.baseUrl}/tenant-admin/settings/payment-configs`,
+      input,
+      { withCredentials: true },
+    );
+  }
+
+  testPaymentConfig(providerKey: string, apiKey: string): Observable<PaymentConfigTestResult> {
+    return this.http.post<PaymentConfigTestResult>(
+      `${this.baseUrl}/tenant-admin/settings/payment-configs/test`,
+      { providerKey, apiKey },
+      { withCredentials: true },
+    );
+  }
+
+  deletePaymentConfig(id: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/tenant-admin/settings/payment-configs/${id}`,
       { withCredentials: true },
     );
   }

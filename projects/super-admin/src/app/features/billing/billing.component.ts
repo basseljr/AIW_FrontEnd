@@ -11,6 +11,7 @@ import {
   InvoiceStatus,
   InvoiceType,
   PastDueTenant,
+  PaymentHealthSummary,
 } from '../../core/models/super-admin-api.models';
 
 @Component({
@@ -28,6 +29,7 @@ export class BillingComponent implements OnInit {
   readonly pastDue = signal<PastDueTenant[]>([]);
   readonly invoices = signal<InvoiceListItem[]>([]);
   readonly loading = signal(true);
+  readonly paymentHealth = signal<PaymentHealthSummary | null>(null);
 
   readonly statusFilter = signal<InvoiceStatus | ''>('');
   readonly typeFilter = signal<InvoiceType | ''>('');
@@ -50,6 +52,7 @@ export class BillingComponent implements OnInit {
     this.loading.set(true);
     this.api.getBillingSummary().subscribe((s) => this.summary.set(s));
     this.api.listPastDueTenants().subscribe((p) => this.pastDue.set(p));
+    this.api.getPaymentHealth().subscribe((ph) => this.paymentHealth.set(ph));
     this.api.listInvoices().subscribe({
       next: (res) => {
         this.invoices.set(res);

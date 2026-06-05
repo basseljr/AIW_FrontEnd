@@ -129,6 +129,34 @@ export const routes: Routes = [
             (m) => m.ReservationsComponent,
           ),
       },
+      {
+        path: 'services',
+        loadComponent: () =>
+          import('./features/services-management/services-management.component').then(
+            (m) => m.ServicesManagementComponent,
+          ),
+      },
+      {
+        path: 'appointments',
+        loadComponent: () =>
+          import('./features/appointments/appointments.component').then(
+            (m) => m.AppointmentsComponent,
+          ),
+      },
+      {
+        path: 'invoices',
+        loadComponent: () =>
+          import('./features/invoices/invoices.component').then(
+            (m) => m.InvoicesComponent,
+          ),
+      },
+      {
+        path: 'storefront-editor',
+        loadComponent: () =>
+          import('./features/storefront-editor/storefront-editor.component').then(
+            (m) => m.StorefrontEditorComponent,
+          ),
+      },
     ],
   },
   {
