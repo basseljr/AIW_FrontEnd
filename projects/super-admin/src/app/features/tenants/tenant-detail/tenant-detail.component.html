@@ -82,6 +82,52 @@
             }
           </div>
         </div>
+
+        <div class="sa-card">
+          <h3 class="sa-card__title">{{ 'tenant_detail.payment_gateway_status' | translate }}</h3>
+          @if (paymentSummary(); as ps) {
+            <div class="sa-payment-status">
+              @if (ps.gateway) {
+                <div class="sa-payment-status__row">
+                  <span class="sa-payment-status__label">{{ 'tenant_detail.payment_gateway' | translate }}</span>
+                  <span class="sa-payment-status__value">{{ ps.gateway === 'myfatoorah' ? 'MyFatoorah' : 'Tap Payments' }}</span>
+                </div>
+                <div class="sa-payment-status__row">
+                  <span class="sa-payment-status__label">{{ 'tenant_detail.payment_mode' | translate }}</span>
+                  @if (ps.isLiveMode) {
+                    <span class="sa-badge sa-badge--success">{{ 'tenant_detail.live_mode' | translate }}</span>
+                  } @else {
+                    <span class="sa-badge sa-badge--amber">{{ 'tenant_detail.sandbox_mode' | translate }}</span>
+                  }
+                </div>
+                @if (ps.enabledMethods.length > 0) {
+                  <div class="sa-payment-status__row">
+                    <span class="sa-payment-status__label">{{ 'tenant_detail.enabled_methods' | translate }}</span>
+                    <div class="sa-payment-status__methods">
+                      @for (m of ps.enabledMethods; track m) {
+                        <span class="sa-chip">{{ m }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (ps.lastPaymentAt) {
+                  <div class="sa-payment-status__row">
+                    <span class="sa-payment-status__label">{{ 'tenant_detail.last_payment' | translate }}</span>
+                    <span class="sa-payment-status__value">{{ ps.lastPaymentAt | date:'mediumDate' }} — {{ ps.lastPaymentAmount | number:'1.3-3' }} KWD</span>
+                  </div>
+                }
+                <div class="sa-payment-status__row">
+                  <span class="sa-payment-status__label">{{ 'tenant_detail.total_transactions' | translate }}</span>
+                  <span class="sa-payment-status__value">{{ ps.totalTransactions }}</span>
+                </div>
+              } @else {
+                <p class="sa-payment-status__none">{{ 'tenant_detail.no_payment_configured' | translate }}</p>
+              }
+            </div>
+          } @else {
+            <p class="sa-payment-status__none">{{ 'tenant_detail.payment_loading' | translate }}</p>
+          }
+        </div>
       }
 
       @case ('config') {

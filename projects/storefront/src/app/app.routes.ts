@@ -140,6 +140,13 @@ export const routes: Routes = [
             (m) => m.ForgotPasswordComponent,
           ),
       },
+      {
+        path: 'reset-password',
+        loadComponent: () =>
+          import('./features/auth/reset-password/reset-password.component').then(
+            (m) => m.ResetPasswordComponent,
+          ),
+      },
       // Customer account (guarded)
       {
         path: 'account',
@@ -203,6 +210,13 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/account/data/account-data.component').then(
                 (m) => m.AccountDataComponent,
+              ),
+          },
+          {
+            path: 'bookings',
+            loadComponent: () =>
+              import('./features/account/bookings/account-bookings.component').then(
+                (m) => m.AccountBookingsComponent,
               ),
           },
         ],

@@ -378,6 +378,91 @@
         }
       }
     },
+    "marketing": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "projects/marketing",
+      "sourceRoot": "projects/marketing/src",
+      "prefix": "mk",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist/marketing",
+            "index": "projects/marketing/src/index.html",
+            "browser": "projects/marketing/src/main.ts",
+            "server": "projects/marketing/src/main.server.ts",
+            "ssr": {
+              "entry": "projects/marketing/server.ts"
+            },
+            "polyfills": ["zone.js"],
+            "tsConfig": "projects/marketing/tsconfig.app.json",
+            "assets": [
+              { "glob": "**/*", "input": "projects/marketing/public" },
+              { "glob": "**/*", "input": "projects/marketing/src/assets/i18n", "output": "/assets/i18n" }
+            ],
+            "styles": ["projects/marketing/src/styles.css"],
+            "scripts": []
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                { "type": "initial", "maximumWarning": "1mb", "maximumError": "2mb" },
+                { "type": "anyComponentStyle", "maximumWarning": "16kb", "maximumError": "24kb" }
+              ],
+              "fileReplacements": [
+                {
+                  "replace": "projects/marketing/src/environments/environment.ts",
+                  "with": "projects/marketing/src/environments/environment.prod.ts"
+                }
+              ],
+              "outputHashing": "all",
+              "allowedCommonJsDependencies": ["compression"]
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "proxyConfig": "projects/marketing/proxy.conf.json",
+            "port": 4300
+          },
+          "configurations": {
+            "production": { "buildTarget": "marketing:build:production" },
+            "development": { "buildTarget": "marketing:build:development" }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "polyfills": ["zone.js", "zone.js/testing"],
+            "tsConfig": "projects/marketing/tsconfig.spec.json",
+            "assets": [
+              { "glob": "**/*", "input": "projects/marketing/public" },
+              { "glob": "**/*", "input": "projects/marketing/src/assets/i18n", "output": "/assets/i18n" }
+            ],
+            "styles": ["projects/marketing/src/styles.css"],
+            "scripts": []
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/marketing/**/*.ts",
+              "projects/marketing/**/*.html"
+            ]
+          }
+        }
+      }
+    },
     "shared-ui": {
       "projectType": "library",
       "root": "projects/shared-ui",

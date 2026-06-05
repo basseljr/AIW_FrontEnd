@@ -8,6 +8,7 @@ import {
   OrderDetail,
   OrderFilters,
   UpdateOrderStatusRequest,
+  RefundPayload,
 } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
@@ -47,6 +48,25 @@ export class OrdersService {
     return this.http.patch<OrderDetail>(
       `${this.baseUrl}/tenant-admin/orders/${orderId}/status`,
       request,
+      { withCredentials: true },
+    );
+  }
+
+  markOrderPaid(orderId: string): Observable<{ success: boolean }> {
+    return this.http.patch<{ success: boolean }>(
+      `${this.baseUrl}/tenant-admin/orders/${orderId}/mark-paid`,
+      {},
+      { withCredentials: true },
+    );
+  }
+
+  refundOrder(
+    orderId: string,
+    payload: RefundPayload,
+  ): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(
+      `${this.baseUrl}/tenant-admin/orders/${orderId}/refund`,
+      payload,
       { withCredentials: true },
     );
   }

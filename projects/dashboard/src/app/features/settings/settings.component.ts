@@ -20,9 +20,13 @@ import {
   TaxSettings,
   PaymentSettings,
   PaymentMethod,
+  StaffAccessSettings,
+  PaymentGatewayConfig,
+  PaymentGatewayConfigInput,
+  PaymentConfigTestResult,
 } from '../../core/models/settings.model';
 
-type SettingsTab = 'general' | 'branding' | 'delivery' | 'social' | 'seo' | 'payments' | 'orders' | 'notifications' | 'tax';
+type SettingsTab = 'general' | 'branding' | 'delivery' | 'social' | 'seo' | 'payments' | 'orders' | 'notifications' | 'tax' | 'staff-access';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function dayIndex(name: string): number {
@@ -202,6 +206,113 @@ function defaultBusinessHours(): BusinessHour[] {
                 (ngModelChange)="deliveryFreeThreshold = $event === '' ? null : +$event"
               />
             </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="delivery-fee-type">{{ 'settings_page.delivery_fee_type' | translate }}</label>
+              <select
+                id="delivery-fee-type"
+                class="db-set__input db-set__input--narrow"
+                [(ngModel)]="deliveryFeeType"
+              >
+                <option value="flat">{{ 'settings_page.delivery_fee_type_flat' | translate }}</option>
+                <option value="distance">{{ 'settings_page.delivery_fee_type_distance' | translate }}</option>
+                <option value="free">{{ 'settings_page.delivery_fee_type_free' | translate }}</option>
+              </select>
+            </div>
+
+            @if (deliveryFeeType === 'flat') {
+              <div class="db-set__field">
+                <label class="db-set__label" for="flat-fee">{{ 'settings_page.delivery_flat_fee' | translate }}</label>
+                <input
+                  id="flat-fee"
+                  class="db-set__input db-set__input--narrow"
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  [ngModel]="deliveryFlatFee ?? ''"
+                  (ngModelChange)="deliveryFlatFee = $event === '' ? null : +$event"
+                />
+              </div>
+            }
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="max-distance">{{ 'settings_page.delivery_max_distance' | translate }}</label>
+              <input
+                id="max-distance"
+                class="db-set__input db-set__input--narrow"
+                type="number"
+                min="0"
+                step="0.1"
+                [ngModel]="deliveryMaxDistance ?? ''"
+                (ngModelChange)="deliveryMaxDistance = $event === '' ? null : +$event"
+              />
+            </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="est-minutes">{{ 'settings_page.delivery_estimated_minutes' | translate }}</label>
+              <input
+                id="est-minutes"
+                class="db-set__input db-set__input--narrow"
+                type="number"
+                min="0"
+                step="1"
+                [ngModel]="deliveryEstimatedMinutes ?? ''"
+                (ngModelChange)="deliveryEstimatedMinutes = $event === '' ? null : +$event"
+              />
+            </div>
+
+            @if (deliveryFeeType === 'distance') {
+              <div class="db-set__section-title">{{ 'settings_page.delivery_distance_tiers' | translate }}</div>
+              <div class="db-set__tiers-table">
+                <div class="db-set__tiers-header">
+                  <span>{{ 'settings_page.delivery_up_to_km' | translate }}</span>
+                  <span>{{ 'settings_page.delivery_tier_fee' | translate }}</span>
+                  <span></span>
+                </div>
+                @for (tier of deliveryDistanceTiers; track $index) {
+                  <div class="db-set__tiers-row">
+                    <input
+                      class="db-set__input"
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      [(ngModel)]="tier.upToKm"
+                    />
+                    <input
+                      class="db-set__input"
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      [(ngModel)]="tier.fee"
+                    />
+                    <button
+                      class="db-set__tier-remove-btn"
+                      type="button"
+                      (click)="removeDistanceTier($index)"
+                      aria-label="Remove tier"
+                    >✕</button>
+                  </div>
+                }
+                <button
+                  class="db-set__tier-add-btn"
+                  type="button"
+                  (click)="addDistanceTier()"
+                >{{ 'settings_page.delivery_add_tier' | translate }}</button>
+              </div>
+            }
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="delivery-notes">{{ 'settings_page.delivery_notes' | translate }}</label>
+              <input
+                id="delivery-notes"
+                class="db-set__input"
+                type="text"
+                maxlength="500"
+                [ngModel]="deliveryNotes ?? ''"
+                (ngModelChange)="deliveryNotes = $event || null"
+              />
+            </div>
+
             <button
               class="db-set__save-btn"
               type="button"
@@ -333,6 +444,214 @@ function defaultBusinessHours(): BusinessHour[] {
               @if (saving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
               {{ 'settings_page.save_btn' | translate }}
             </button>
+
+            <!-- Payment Gateway Configuration -->
+            <div class="db-set__section">
+              <div class="db-set__section-header">
+                <h3 class="db-set__section-title">{{ 'settings_page.gateway_config_title' | translate }}</h3>
+                <button class="db-set__btn-primary" type="button" (click)="openAddGateway()">
+                  + {{ 'settings_page.add_gateway' | translate }}
+                </button>
+              </div>
+
+              @if (paymentConfigs().length === 0) {
+                <p class="db-set__empty-hint">{{ 'settings_page.no_gateways' | translate }}</p>
+              } @else {
+                <div class="db-set__gateway-list">
+                  @for (config of paymentConfigs(); track config.id) {
+                    <div class="db-set__gateway-card">
+                      <div class="db-set__gateway-card-header">
+                        <span class="db-set__gateway-name">{{ providerLabel(config.providerKey) }}</span>
+                        <div class="db-set__gateway-badges">
+                          @if (config.isActive) {
+                            <span class="db-set__badge db-set__badge--green">{{ 'settings_page.gateway_active' | translate }}</span>
+                          } @else {
+                            <span class="db-set__badge db-set__badge--neutral">{{ 'settings_page.gateway_inactive' | translate }}</span>
+                          }
+                          @if (config.isLiveMode) {
+                            <span class="db-set__badge db-set__badge--amber">{{ 'settings_page.gateway_live' | translate }}</span>
+                          } @else {
+                            <span class="db-set__badge db-set__badge--blue">{{ 'settings_page.gateway_sandbox' | translate }}</span>
+                          }
+                        </div>
+                      </div>
+                      <div class="db-set__gateway-methods">
+                        @for (m of config.enabledMethods; track m) {
+                          <span class="db-set__method-chip">{{ m }}</span>
+                        }
+                      </div>
+                      <div class="db-set__gateway-actions">
+                        <button class="db-set__btn-ghost" type="button" (click)="openEditGateway(config)">
+                          {{ 'common.edit' | translate }}
+                        </button>
+                        <button class="db-set__btn-ghost db-set__btn-ghost--danger" type="button" (click)="deleteGateway(config.id)">
+                          {{ 'common.delete' | translate }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Gateway Dialog -->
+            @if (showGatewayDialog()) {
+              <div class="db-set__dialog-overlay" (click)="cancelGatewayDialog()">
+                <div class="db-set__dialog" (click)="$event.stopPropagation()" role="dialog" [attr.aria-label]="'settings_page.gateway_dialog_title' | translate">
+                  <div class="db-set__dialog-header">
+                    <h3 class="db-set__dialog-title">
+                      {{ editingGateway() ? ('settings_page.edit_gateway' | translate) : ('settings_page.add_gateway' | translate) }}
+                    </h3>
+                    <button class="db-set__dialog-close" type="button" (click)="cancelGatewayDialog()" aria-label="Close">&#x00D7;</button>
+                  </div>
+
+                  <div class="db-set__dialog-body">
+                    <!-- Provider selector -->
+                    <div class="db-set__field">
+                      <label class="db-set__label">{{ 'settings_page.gateway_provider' | translate }}</label>
+                      <div class="db-set__radio-group">
+                        <label class="db-set__radio-card" [class.db-set__radio-card--active]="gatewayForm.providerKey === 'myfatoorah'">
+                          <input type="radio" name="provider" value="myfatoorah" [(ngModel)]="gatewayForm.providerKey" />
+                          <span>MyFatoorah</span>
+                        </label>
+                        <label class="db-set__radio-card" [class.db-set__radio-card--active]="gatewayForm.providerKey === 'tap'">
+                          <input type="radio" name="provider" value="tap" [(ngModel)]="gatewayForm.providerKey" />
+                          <span>Tap Payments</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <!-- Sandbox/Live toggle with warning -->
+                    <div class="db-set__field">
+                      <label class="db-set__label">{{ 'settings_page.gateway_mode' | translate }}</label>
+                      <div class="db-set__mode-toggle-row">
+                        <label class="db-set__toggle-option" [class.db-set__toggle-option--active]="!gatewayForm.isLiveMode">
+                          <input type="radio" name="mode" [value]="false" [(ngModel)]="gatewayForm.isLiveMode" (ngModelChange)="onLiveModeChange($event)" />
+                          {{ 'settings_page.gateway_sandbox' | translate }}
+                        </label>
+                        <label class="db-set__toggle-option" [class.db-set__toggle-option--active]="gatewayForm.isLiveMode">
+                          <input type="radio" name="mode" [value]="true" [(ngModel)]="gatewayForm.isLiveMode" (ngModelChange)="onLiveModeChange($event)" />
+                          {{ 'settings_page.gateway_live' | translate }}
+                        </label>
+                      </div>
+                      @if (liveModeWarning()) {
+                        <div class="db-set__live-warning">&#x26A0; {{ 'settings_page.gateway_live_warning' | translate }}</div>
+                      }
+                    </div>
+
+                    <!-- API Key -->
+                    <div class="db-set__field">
+                      <label class="db-set__label" for="apiKey">
+                        {{ 'settings_page.gateway_api_key' | translate }}
+                        @if (editingGateway()?.apiKeyMasked) {
+                          <span class="db-set__masked-hint">({{ editingGateway()!.apiKeyMasked }})</span>
+                        }
+                      </label>
+                      <div class="db-set__masked-input-wrap">
+                        <input
+                          id="apiKey"
+                          class="db-set__input"
+                          [type]="gatewayForm.showApiKey ? 'text' : 'password'"
+                          [(ngModel)]="gatewayForm.apiKey"
+                          [placeholder]="editingGateway() ? ('settings_page.api_key_leave_blank' | translate) : ''"
+                        />
+                        <button class="db-set__reveal-btn" type="button" (click)="gatewayForm.showApiKey = !gatewayForm.showApiKey">
+                          {{ gatewayForm.showApiKey ? '&#x1F648;' : '&#x1F441;' }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Webhook Secret -->
+                    <div class="db-set__field">
+                      <label class="db-set__label" for="webhookSecret">
+                        {{ 'settings_page.gateway_webhook_secret' | translate }}
+                        @if (editingGateway()?.webhookSecretMasked) {
+                          <span class="db-set__masked-hint">({{ editingGateway()!.webhookSecretMasked }})</span>
+                        }
+                      </label>
+                      <div class="db-set__masked-input-wrap">
+                        <input
+                          id="webhookSecret"
+                          class="db-set__input"
+                          [type]="gatewayForm.showWebhookSecret ? 'text' : 'password'"
+                          [(ngModel)]="gatewayForm.webhookSecret"
+                          [placeholder]="editingGateway() ? ('settings_page.webhook_leave_blank' | translate) : ''"
+                        />
+                        <button class="db-set__reveal-btn" type="button" (click)="gatewayForm.showWebhookSecret = !gatewayForm.showWebhookSecret">
+                          {{ gatewayForm.showWebhookSecret ? '&#x1F648;' : '&#x1F441;' }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Merchant ID -->
+                    <div class="db-set__field">
+                      <label class="db-set__label" for="merchantId">{{ 'settings_page.gateway_merchant_id' | translate }} ({{ 'item_detail.optional' | translate }})</label>
+                      <input id="merchantId" class="db-set__input" type="text" [(ngModel)]="gatewayForm.merchantId" />
+                    </div>
+
+                    <!-- Enabled methods checkboxes -->
+                    <div class="db-set__field">
+                      <label class="db-set__label">{{ 'settings_page.gateway_methods' | translate }}</label>
+                      <div class="db-set__checkbox-group">
+                        @for (method of availableMethodsForProvider(gatewayForm.providerKey); track method) {
+                          <label class="db-set__checkbox-item">
+                            <input
+                              type="checkbox"
+                              [checked]="gatewayForm.enabledMethods.includes(method)"
+                              (change)="toggleMethod(method)"
+                            />
+                            {{ method }}
+                          </label>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Test Connection -->
+                    <div class="db-set__test-row">
+                      <button
+                        class="db-set__btn-ghost"
+                        type="button"
+                        [disabled]="!gatewayForm.apiKey.trim() || testingGateway()"
+                        (click)="testGatewayConnection()"
+                      >
+                        @if (testingGateway()) {
+                          {{ 'settings_page.testing_connection' | translate }}
+                        } @else {
+                          {{ 'settings_page.test_connection' | translate }}
+                        }
+                      </button>
+                      @if (gatewayTestResult(); as result) {
+                        <span [class]="result.success ? 'db-set__test-ok' : 'db-set__test-fail'">
+                          {{ result.success ? '&#x2705;' : '&#x274C;' }} {{ result.message }}
+                        </span>
+                      }
+                    </div>
+
+                    @if (gatewayError()) {
+                      <div class="db-set__error-banner">{{ gatewayError() }}</div>
+                    }
+                  </div>
+
+                  <div class="db-set__dialog-footer">
+                    <button class="db-set__btn-ghost" type="button" (click)="cancelGatewayDialog()">
+                      {{ 'common.cancel' | translate }}
+                    </button>
+                    <button
+                      class="db-set__btn-primary"
+                      type="button"
+                      [disabled]="savingGateway()"
+                      (click)="saveGateway()"
+                    >
+                      @if (savingGateway()) {
+                        {{ 'settings_page.saving' | translate }}
+                      } @else {
+                        {{ 'common.save' | translate }}
+                      }
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
           }
         </div>
       }
@@ -463,6 +782,62 @@ function defaultBusinessHours(): BusinessHour[] {
             </div>
 
             <button class="db-set__save-btn" type="button" [disabled]="saving()" (click)="saveTax()">
+              @if (saving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
+              {{ 'settings_page.save_btn' | translate }}
+            </button>
+          }
+        </div>
+      }
+
+      <!-- Staff & Access tab -->
+      @if (activeTab() === 'staff-access') {
+        <div class="db-set__panel">
+          @if (staffAccessLoading()) {
+            <div class="db-set__loading-msg">{{ 'common.loading' | translate }}</div>
+          } @else {
+            <div class="db-set__field">
+              <label class="db-set__label" for="staff-default-role">{{ 'settings_page.staff_default_role' | translate }}</label>
+              <select
+                id="staff-default-role"
+                class="db-set__input db-set__input--narrow"
+                [(ngModel)]="staffDefaultRole"
+              >
+                <option value="staff">staff</option>
+                <option value="manager">manager</option>
+                <option value="driver">driver</option>
+                <option value="kitchen">kitchen</option>
+                <option value="accountant">accountant</option>
+              </select>
+            </div>
+
+            <div class="db-set__toggle-row">
+              <label class="db-set__toggle-label" for="staff-require-email">{{ 'settings_page.staff_require_email_verification' | translate }}</label>
+              <input id="staff-require-email" class="db-set__checkbox" type="checkbox" [(ngModel)]="staffRequireEmailVerification" />
+            </div>
+
+            <div class="db-set__toggle-row">
+              <label class="db-set__toggle-label" for="staff-auto-approve">{{ 'settings_page.staff_auto_approve' | translate }}</label>
+              <input id="staff-auto-approve" class="db-set__checkbox" type="checkbox" [(ngModel)]="staffAutoApprove" />
+            </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="staff-session-timeout">{{ 'settings_page.staff_session_timeout' | translate }}</label>
+              <input
+                id="staff-session-timeout"
+                class="db-set__input db-set__input--narrow"
+                type="number"
+                min="1"
+                step="1"
+                [(ngModel)]="staffSessionTimeoutMinutes"
+              />
+            </div>
+
+            <div class="db-set__toggle-row">
+              <label class="db-set__toggle-label" for="staff-restrict-ip">{{ 'settings_page.staff_restrict_by_ip' | translate }}</label>
+              <input id="staff-restrict-ip" class="db-set__checkbox" type="checkbox" [(ngModel)]="staffRestrictByIp" />
+            </div>
+
+            <button class="db-set__save-btn" type="button" [disabled]="saving()" (click)="saveStaffAccess()">
               @if (saving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
               {{ 'settings_page.save_btn' | translate }}
             </button>
@@ -719,6 +1094,438 @@ function defaultBusinessHours(): BusinessHour[] {
     .db-set__pay-info { display: flex; flex-direction: column; gap: 0.125rem; }
     .db-set__pay-name { font-size: 0.875rem; font-weight: 600; color: var(--text); }
     .db-set__pay-key { font-size: 0.75rem; color: var(--text-muted); }
+
+    .db-set__tiers-table { display: flex; flex-direction: column; gap: 0.375rem; }
+
+    .db-set__tiers-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr 40px;
+      gap: 0.5rem;
+      align-items: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-subtle);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding-inline: 0.25rem;
+    }
+
+    .db-set__tiers-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 40px;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .db-set__tier-remove-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 30px;
+      block-size: 30px;
+      font-size: 0.75rem;
+      font-family: inherit;
+      background: transparent;
+      color: var(--error);
+      border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) ease;
+    }
+    .db-set__tier-remove-btn:hover { background: color-mix(in srgb, var(--error) 8%, transparent); }
+
+    .db-set__tier-add-btn {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding-block: 0.375rem;
+      padding-inline: 0.875rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) ease;
+      margin-block-start: 0.25rem;
+    }
+    .db-set__tier-add-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+    /* ── Gateway Section ─────────────────────────────────────────────── */
+
+    .db-set__section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+      padding-block-start: 1rem;
+      border-block-start: 1px solid var(--border);
+    }
+
+    .db-set__section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .db-set__btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding-block: 0.4375rem;
+      padding-inline: 1rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color var(--motion-base) ease;
+    }
+    .db-set__btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .db-set__btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .db-set__btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding-block: 0.375rem;
+      padding-inline: 0.875rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      font-family: inherit;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+    }
+    .db-set__btn-ghost:hover:not(:disabled) { background: var(--surface-alt); color: var(--text); }
+    .db-set__btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .db-set__btn-ghost--danger { color: var(--error); border-color: color-mix(in srgb, var(--error) 30%, transparent); }
+    .db-set__btn-ghost--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error) 8%, transparent); color: var(--error); }
+
+    .db-set__empty-hint {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin: 0;
+      padding-block: 0.5rem;
+    }
+
+    .db-set__gateway-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .db-set__gateway-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      background: var(--surface-alt);
+    }
+
+    .db-set__gateway-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .db-set__gateway-name {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .db-set__gateway-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+    }
+
+    .db-set__badge {
+      display: inline-flex;
+      align-items: center;
+      padding-block: 0.1875rem;
+      padding-inline: 0.5rem;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      border-radius: 100px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .db-set__badge--green {
+      background: color-mix(in srgb, var(--success) 15%, transparent);
+      color: var(--success);
+    }
+    .db-set__badge--amber {
+      background: color-mix(in srgb, var(--warning, #F59E0B) 15%, transparent);
+      color: var(--warning, #F59E0B);
+    }
+    .db-set__badge--blue {
+      background: color-mix(in srgb, var(--info, #3B82F6) 15%, transparent);
+      color: var(--info, #3B82F6);
+    }
+    .db-set__badge--neutral {
+      background: color-mix(in srgb, var(--text-muted) 15%, transparent);
+      color: var(--text-muted);
+    }
+
+    .db-set__gateway-methods {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+    }
+
+    .db-set__method-chip {
+      display: inline-flex;
+      align-items: center;
+      padding-block: 0.1875rem;
+      padding-inline: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+    }
+
+    .db-set__gateway-actions {
+      display: flex;
+      gap: 0.5rem;
+      padding-block-start: 0.25rem;
+      border-block-start: 1px solid var(--border);
+    }
+
+    /* ── Dialog ──────────────────────────────────────────────────────── */
+
+    .db-set__dialog-overlay {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in srgb, var(--bg, #000) 60%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+      overflow-y: auto;
+    }
+
+    .db-set__dialog {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      inline-size: 100%;
+      max-inline-size: 520px;
+      max-block-size: 90vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px color-mix(in srgb, var(--bg, #000) 40%, transparent);
+    }
+
+    .db-set__dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block: 1rem;
+      padding-inline: 1.25rem;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .db-set__dialog-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .db-set__dialog-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 28px;
+      block-size: 28px;
+      font-size: 1.125rem;
+      line-height: 1;
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+    }
+    .db-set__dialog-close:hover { background: var(--surface-alt); color: var(--text); }
+
+    .db-set__dialog-body {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 1.25rem;
+      flex: 1;
+    }
+
+    .db-set__dialog-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      padding-block: 1rem;
+      padding-inline: 1.25rem;
+      border-block-start: 1px solid var(--border);
+    }
+
+    /* ── Gateway form fields ─────────────────────────────────────────── */
+
+    .db-set__radio-group {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .db-set__radio-card {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.5rem;
+      padding-inline: 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface);
+      transition: border-color var(--motion-fast) ease, color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+    }
+    .db-set__radio-card--active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+    }
+    .db-set__radio-card input[type="radio"] { accent-color: var(--accent); }
+
+    .db-set__mode-toggle-row {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .db-set__toggle-option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.4375rem;
+      padding-inline: 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface);
+      transition: border-color var(--motion-fast) ease, color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+    }
+    .db-set__toggle-option--active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+    }
+    .db-set__toggle-option input[type="radio"] { accent-color: var(--accent); }
+
+    .db-set__live-warning {
+      margin-block-start: 0.5rem;
+      padding: 0.625rem 0.875rem;
+      background: color-mix(in srgb, var(--warning, #F59E0B) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warning, #F59E0B) 30%, transparent);
+      border-radius: var(--radius-control);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--warning, #F59E0B);
+    }
+
+    .db-set__masked-input-wrap {
+      display: flex;
+      gap: 0;
+    }
+    .db-set__masked-input-wrap .db-set__input {
+      flex: 1;
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+      border-inline-end: none;
+    }
+
+    .db-set__reveal-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding-block: 0;
+      padding-inline: 0.625rem;
+      block-size: 38px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+      border-start-end-radius: var(--radius-control);
+      border-end-end-radius: var(--radius-control);
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background-color var(--motion-fast) ease;
+    }
+    .db-set__reveal-btn:hover { background: var(--border); }
+
+    .db-set__masked-hint {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-inline-start: 0.375rem;
+    }
+
+    .db-set__checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.625rem;
+    }
+
+    .db-set__checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.875rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .db-set__checkbox-item input[type="checkbox"] { accent-color: var(--accent); inline-size: 16px; block-size: 16px; cursor: pointer; }
+
+    .db-set__test-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding-block-start: 0.25rem;
+    }
+
+    .db-set__test-ok {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--success);
+    }
+
+    .db-set__test-fail {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--error);
+    }
   `],
 })
 export class SettingsComponent implements OnInit {
@@ -737,6 +1544,30 @@ export class SettingsComponent implements OnInit {
   readonly notificationsLoading = signal(false);
   readonly taxLoading = signal(false);
   readonly paymentsLoading = signal(false);
+  readonly staffAccessLoading = signal(false);
+
+  // Gateway config signals
+  readonly paymentConfigs = signal<PaymentGatewayConfig[]>([]);
+  readonly showGatewayDialog = signal(false);
+  readonly editingGateway = signal<PaymentGatewayConfig | null>(null);
+  readonly gatewayTestResult = signal<PaymentConfigTestResult | null>(null);
+  readonly testingGateway = signal(false);
+  readonly savingGateway = signal(false);
+  readonly gatewayError = signal<string | null>(null);
+  readonly liveModeWarning = signal(false);
+
+  readonly gatewayForm = {
+    providerKey: 'myfatoorah' as 'myfatoorah' | 'tap',
+    isActive: true,
+    isLiveMode: false,
+    apiKey: '',
+    webhookSecret: '',
+    showApiKey: false,
+    showWebhookSecret: false,
+    merchantId: '',
+    displayName: '',
+    enabledMethods: [] as string[],
+  };
 
   // General
   preparationTime = 30;
@@ -751,6 +1582,20 @@ export class SettingsComponent implements OnInit {
   // Delivery
   deliveryMinOrder = 0;
   deliveryFreeThreshold: number | null = null;
+  deliveryFeeType: 'flat' | 'distance' | 'free' = 'flat';
+  deliveryFlatFee: number | null = null;
+  deliveryMaxDistance: number | null = null;
+  deliveryEstimatedMinutes: number | null = null;
+  deliveryDistanceTiers: Array<{ upToKm: number; fee: number }> = [];
+  deliveryNotes: string | null = null;
+
+  // Staff & Access
+  staffDefaultRole = 'staff';
+  staffRequireEmailVerification = true;
+  staffAutoApprove = false;
+  staffSessionTimeoutMinutes = 1440;
+  staffRestrictByIp = false;
+  staffAllowedIpRanges: string[] = [];
 
   // Social
   socialLinks: SocialLinks = { instagram: null, twitter: null, facebook: null, whatsapp: null, tiktok: null };
@@ -816,15 +1661,16 @@ export class SettingsComponent implements OnInit {
   ];
 
   readonly tabs: Array<{ id: SettingsTab; labelKey: string }> = [
-    { id: 'general',  labelKey: 'settings_page.tab_general' },
-    { id: 'branding', labelKey: 'settings_page.tab_branding' },
-    { id: 'delivery', labelKey: 'settings_page.tab_delivery' },
-    { id: 'social',   labelKey: 'settings_page.tab_social' },
-    { id: 'seo',      labelKey: 'settings_page.tab_seo' },
-    { id: 'payments', labelKey: 'settings_page.tab_payments' },
-    { id: 'orders',   labelKey: 'settings_page.tab_orders' },
+    { id: 'general',      labelKey: 'settings_page.tab_general' },
+    { id: 'branding',     labelKey: 'settings_page.tab_branding' },
+    { id: 'delivery',     labelKey: 'settings_page.tab_delivery' },
+    { id: 'social',       labelKey: 'settings_page.tab_social' },
+    { id: 'seo',          labelKey: 'settings_page.tab_seo' },
+    { id: 'payments',     labelKey: 'settings_page.tab_payments' },
+    { id: 'orders',       labelKey: 'settings_page.tab_orders' },
     { id: 'notifications', labelKey: 'settings_page.tab_notifications' },
-    { id: 'tax',           labelKey: 'settings_page.tab_tax' },
+    { id: 'tax',          labelKey: 'settings_page.tab_tax' },
+    { id: 'staff-access', labelKey: 'settings_page.tab_staff_access' },
   ];
 
   ngOnInit(): void {
@@ -837,6 +1683,8 @@ export class SettingsComponent implements OnInit {
     this.loadNotifications();
     this.loadTax();
     this.loadPayments();
+    this.loadStaffAccess();
+    this.loadPaymentConfigs();
   }
 
   switchTab(tab: SettingsTab): void {
@@ -885,6 +1733,12 @@ export class SettingsComponent implements OnInit {
       next: (data) => {
         this.deliveryMinOrder = data.minOrderAmount;
         this.deliveryFreeThreshold = data.freeDeliveryThreshold;
+        this.deliveryFeeType = data.deliveryFeeType ?? 'flat';
+        this.deliveryFlatFee = data.flatDeliveryFee;
+        this.deliveryMaxDistance = data.maxDeliveryDistanceKm;
+        this.deliveryEstimatedMinutes = data.estimatedDeliveryMinutes;
+        this.deliveryDistanceTiers = [...(data.distanceTiers ?? [])];
+        this.deliveryNotes = data.deliveryNotes;
         this.deliveryLoading.set(false);
       },
       error: () => this.deliveryLoading.set(false),
@@ -1004,6 +1858,12 @@ export class SettingsComponent implements OnInit {
     this.handleSave(this.settingsService.updateDelivery({
       minOrderAmount: this.deliveryMinOrder,
       freeDeliveryThreshold: this.deliveryFreeThreshold,
+      deliveryFeeType: this.deliveryFeeType,
+      flatDeliveryFee: this.deliveryFlatFee,
+      maxDeliveryDistanceKm: this.deliveryMaxDistance,
+      estimatedDeliveryMinutes: this.deliveryEstimatedMinutes,
+      distanceTiers: [...this.deliveryDistanceTiers],
+      deliveryNotes: this.deliveryNotes,
     }));
   }
 
@@ -1083,6 +1943,156 @@ export class SettingsComponent implements OnInit {
     this.handleSave(this.settingsService.updatePaymentMethods({ methods: [...this.paymentMethods] }));
   }
 
+  loadStaffAccess(): void {
+    this.staffAccessLoading.set(true);
+    this.settingsService.getStaffAccess().subscribe({
+      next: (data) => {
+        this.staffDefaultRole = data.defaultInviteRole ?? 'staff';
+        this.staffRequireEmailVerification = data.requireEmailVerification ?? true;
+        this.staffAutoApprove = data.autoApproveStaff ?? false;
+        this.staffSessionTimeoutMinutes = data.sessionTimeoutMinutes ?? 1440;
+        this.staffRestrictByIp = data.restrictByIp ?? false;
+        this.staffAllowedIpRanges = [...(data.allowedIpRanges ?? [])];
+        this.staffAccessLoading.set(false);
+      },
+      error: () => this.staffAccessLoading.set(false),
+    });
+  }
+
+  saveStaffAccess(): void {
+    this.handleSave(this.settingsService.updateStaffAccess({
+      defaultInviteRole: this.staffDefaultRole,
+      requireEmailVerification: this.staffRequireEmailVerification,
+      autoApproveStaff: this.staffAutoApprove,
+      sessionTimeoutMinutes: this.staffSessionTimeoutMinutes,
+      restrictByIp: this.staffRestrictByIp,
+      allowedIpRanges: [...this.staffAllowedIpRanges],
+    }));
+  }
+
+  // ── Payment Gateway methods ──────────────────────────────────────────────────
+
+  loadPaymentConfigs(): void {
+    this.settingsService.getPaymentConfigs().subscribe(configs => this.paymentConfigs.set(configs));
+  }
+
+  openAddGateway(): void {
+    this.editingGateway.set(null);
+    this.gatewayForm.providerKey = 'myfatoorah';
+    this.gatewayForm.isActive = true;
+    this.gatewayForm.isLiveMode = false;
+    this.gatewayForm.apiKey = '';
+    this.gatewayForm.webhookSecret = '';
+    this.gatewayForm.merchantId = '';
+    this.gatewayForm.displayName = '';
+    this.gatewayForm.enabledMethods = [];
+    this.gatewayForm.showApiKey = false;
+    this.gatewayForm.showWebhookSecret = false;
+    this.gatewayTestResult.set(null);
+    this.gatewayError.set(null);
+    this.liveModeWarning.set(false);
+    this.showGatewayDialog.set(true);
+  }
+
+  openEditGateway(config: PaymentGatewayConfig): void {
+    this.editingGateway.set(config);
+    this.gatewayForm.providerKey = config.providerKey;
+    this.gatewayForm.isActive = config.isActive;
+    this.gatewayForm.isLiveMode = config.isLiveMode;
+    this.gatewayForm.apiKey = '';
+    this.gatewayForm.webhookSecret = '';
+    this.gatewayForm.merchantId = config.merchantId ?? '';
+    this.gatewayForm.displayName = config.displayName ?? '';
+    this.gatewayForm.enabledMethods = [...config.enabledMethods];
+    this.gatewayForm.showApiKey = false;
+    this.gatewayForm.showWebhookSecret = false;
+    this.gatewayTestResult.set(null);
+    this.gatewayError.set(null);
+    this.liveModeWarning.set(false);
+    this.showGatewayDialog.set(true);
+  }
+
+  cancelGatewayDialog(): void {
+    this.showGatewayDialog.set(false);
+    this.editingGateway.set(null);
+  }
+
+  onLiveModeChange(value: boolean): void {
+    this.gatewayForm.isLiveMode = value;
+    this.liveModeWarning.set(value);
+  }
+
+  toggleMethod(method: string): void {
+    const methods = [...this.gatewayForm.enabledMethods];
+    const idx = methods.indexOf(method);
+    if (idx >= 0) { methods.splice(idx, 1); } else { methods.push(method); }
+    this.gatewayForm.enabledMethods = methods;
+  }
+
+  testGatewayConnection(): void {
+    if (!this.gatewayForm.apiKey.trim()) { return; }
+    this.testingGateway.set(true);
+    this.gatewayTestResult.set(null);
+    this.settingsService.testPaymentConfig(this.gatewayForm.providerKey, this.gatewayForm.apiKey).subscribe({
+      next: (result) => {
+        this.gatewayTestResult.set(result);
+        this.testingGateway.set(false);
+      },
+      error: () => {
+        this.gatewayTestResult.set({ success: false, message: 'Connection test failed' });
+        this.testingGateway.set(false);
+      },
+    });
+  }
+
+  saveGateway(): void {
+    if (!this.gatewayForm.apiKey.trim() && !this.editingGateway()) { return; }
+    this.savingGateway.set(true);
+    this.gatewayError.set(null);
+    const input: PaymentGatewayConfigInput = {
+      providerKey: this.gatewayForm.providerKey,
+      isActive: this.gatewayForm.isActive,
+      isLiveMode: this.gatewayForm.isLiveMode,
+      apiKey: this.gatewayForm.apiKey,
+      webhookSecret: this.gatewayForm.webhookSecret,
+      merchantId: this.gatewayForm.merchantId || null,
+      enabledMethods: this.gatewayForm.enabledMethods,
+      displayName: this.gatewayForm.displayName || null,
+    };
+    this.settingsService.updatePaymentConfig(input).subscribe({
+      next: (saved) => {
+        this.paymentConfigs.update(configs => {
+          const idx = configs.findIndex(c => c.providerKey === saved.providerKey);
+          if (idx >= 0) { const arr = [...configs]; arr[idx] = saved; return arr; }
+          return [...configs, saved];
+        });
+        this.savingGateway.set(false);
+        this.showGatewayDialog.set(false);
+      },
+      error: (err: any) => {
+        this.gatewayError.set(err?.error?.message ?? 'settings_page.save_error');
+        this.savingGateway.set(false);
+      },
+    });
+  }
+
+  deleteGateway(id: string): void {
+    if (!window.confirm('Delete this gateway configuration?')) { return; }
+    this.settingsService.deletePaymentConfig(id).subscribe({
+      next: () => this.paymentConfigs.update(configs => configs.filter(c => c.id !== id)),
+    });
+  }
+
+  providerLabel(key: string): string {
+    return key === 'myfatoorah' ? 'MyFatoorah' : 'Tap Payments';
+  }
+
+  availableMethodsForProvider(key: string): string[] {
+    if (key === 'myfatoorah') { return ['knet', 'card', 'apple_pay']; }
+    if (key === 'tap') { return ['knet', 'card', 'apple_pay', 'mada']; }
+    return [];
+  }
+
   // ── Helpers ─────────────────────────────────────────────────────────────────
 
   dayName(dayOfWeek: number): string {
@@ -1095,5 +2105,13 @@ export class SettingsComponent implements OnInit {
 
   setSocialValue(key: keyof SocialLinks, value: string): void {
     this.socialLinks = { ...this.socialLinks, [key]: value || null };
+  }
+
+  addDistanceTier(): void {
+    this.deliveryDistanceTiers = [...this.deliveryDistanceTiers, { upToKm: 0, fee: 0 }];
+  }
+
+  removeDistanceTier(index: number): void {
+    this.deliveryDistanceTiers = this.deliveryDistanceTiers.filter((_, i) => i !== index);
   }
 }

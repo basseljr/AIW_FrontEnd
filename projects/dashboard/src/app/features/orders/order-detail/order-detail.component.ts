@@ -6,6 +6,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -16,6 +18,7 @@ import {
   OrderLineItem,
   OrderStatus,
   ParsedAddress,
+  RefundPayload,
 } from '../../../core/models/order.model';
 
 /** All possible statuses in display order */
@@ -45,7 +48,7 @@ interface TimelineStep {
 @Component({
   selector: 'db-order-detail',
   standalone: true,
-  imports: [TranslateModule],
+  imports: [TranslateModule, FormsModule, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Page wrapper -->
@@ -298,6 +301,85 @@ interface TimelineStep {
               </section>
             }
 
+            <!-- Payment Information card -->
+            <section class="od-card" aria-labelledby="od-payment-info-title">
+              <h2 class="od-card__title" id="od-payment-info-title">
+                {{ 'order_detail.payment_info' | translate }}
+              </h2>
+              @if (order()!.paymentInfo; as payment) {
+                <div class="od-payment-info">
+                  <div class="od-payment-info__row">
+                    <span class="od-payment-info__label">{{ 'order_detail.payment_method' | translate }}</span>
+                    <span class="od-payment-info__value od-payment-info__method">
+                      @switch (payment.paymentMethod) {
+                        @case ('knet') { 🏧 KNET }
+                        @case ('card') { 💳 {{ 'order_detail.credit_card' | translate }} }
+                        @case ('cash') { 💵 {{ 'order_detail.cash' | translate }} }
+                        @default { {{ payment.paymentMethod }} }
+                      }
+                    </span>
+                  </div>
+                  <div class="od-payment-info__row">
+                    <span class="od-payment-info__label">{{ 'order_detail.payment_status' | translate }}</span>
+                    <span class="od-payment-badge" [attr.data-status]="payment.paymentStatus">
+                      {{ 'order_detail.payment_' + payment.paymentStatus | translate }}
+                    </span>
+                  </div>
+                  <div class="od-payment-info__row">
+                    <span class="od-payment-info__label">{{ 'order_detail.amount_paid' | translate }}</span>
+                    <span class="od-payment-info__value">{{ payment.amount | number:'1.3-3' }} {{ payment.currency }}</span>
+                  </div>
+                  @if (payment.transactionId) {
+                    <div class="od-payment-info__row">
+                      <span class="od-payment-info__label">{{ 'order_detail.transaction_id' | translate }}</span>
+                      <span class="od-payment-info__value od-payment-info__mono">{{ payment.transactionId }}</span>
+                    </div>
+                  }
+                  @if (payment.providerKey) {
+                    <div class="od-payment-info__row">
+                      <span class="od-payment-info__label">{{ 'order_detail.gateway' | translate }}</span>
+                      <span class="od-payment-info__value">{{ payment.providerKey === 'myfatoorah' ? 'MyFatoorah' : 'Tap Payments' }}</span>
+                    </div>
+                  }
+                  @if (payment.paidAt) {
+                    <div class="od-payment-info__row">
+                      <span class="od-payment-info__label">{{ 'order_detail.paid_at' | translate }}</span>
+                      <span class="od-payment-info__value">{{ payment.paidAt }}</span>
+                    </div>
+                  }
+                </div>
+
+                <!-- Mark as Paid button — cash orders only, status unpaid -->
+                @if (payment.paymentMethod === 'cash' && payment.paymentStatus === 'unpaid') {
+                  <button
+                    class="od-btn od-btn--primary od-payment-action-btn"
+                    type="button"
+                    [disabled]="markingPaid()"
+                    (click)="markAsPaid()"
+                  >
+                    @if (markingPaid()) {
+                      {{ 'order_detail.marking_paid' | translate }}
+                    } @else {
+                      ✓ {{ 'order_detail.mark_as_paid' | translate }}
+                    }
+                  </button>
+                }
+
+                <!-- Refund button — paid online orders only -->
+                @if (payment.paymentMethod !== 'cash' && payment.paymentStatus === 'paid') {
+                  <button
+                    class="od-btn od-btn--warning od-payment-action-btn"
+                    type="button"
+                    (click)="openRefundDialog()"
+                  >
+                    ↩ {{ 'order_detail.issue_refund' | translate }}
+                  </button>
+                }
+              } @else {
+                <p class="od-payment-info__none">{{ 'order_detail.no_payment_info' | translate }}</p>
+              }
+            </section>
+
             <!-- Line Items card -->
             <section class="od-card" aria-labelledby="od-items-title">
               <h2 class="od-card__title" id="od-items-title">
@@ -505,6 +587,104 @@ interface TimelineStep {
       }
 
     </div><!-- /od-page -->
+
+    <!-- ─── Refund Dialog overlay ───────────────────────────────────── -->
+    @if (showRefundDialog()) {
+      <div class="od-modal-backdrop" (click)="cancelRefundDialog()" role="dialog" aria-modal="true" [attr.aria-label]="'order_detail.refund_dialog_title' | translate" tabindex="-1">
+        <div class="od-modal" (click)="$event.stopPropagation()">
+          <header class="od-modal__header">
+            <h3 class="od-modal__title">{{ 'order_detail.refund_dialog_title' | translate }}</h3>
+            <button
+              class="od-modal__close-btn"
+              type="button"
+              [attr.aria-label]="'common.close' | translate"
+              (click)="cancelRefundDialog()"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12"/>
+              </svg>
+            </button>
+          </header>
+
+          <div class="od-modal__body">
+            <!-- Refund type radio -->
+            <div class="od-refund-field">
+              <label class="od-label">{{ 'order_detail.refund_type' | translate }}</label>
+              <div class="od-refund-radio-row">
+                <label class="od-refund-radio">
+                  <input type="radio" name="refundType" value="full" [checked]="refundType() === 'full'" (change)="refundType.set('full')" />
+                  {{ 'order_detail.refund_full' | translate }}
+                </label>
+                <label class="od-refund-radio">
+                  <input type="radio" name="refundType" value="partial" [checked]="refundType() === 'partial'" (change)="refundType.set('partial')" />
+                  {{ 'order_detail.refund_partial' | translate }}
+                </label>
+              </div>
+            </div>
+
+            @if (refundType() === 'partial') {
+              <div class="od-refund-field">
+                <label class="od-label" for="od-refund-amount">{{ 'order_detail.refund_amount' | translate }}</label>
+                <input
+                  id="od-refund-amount"
+                  class="ui-input"
+                  type="number"
+                  [ngModel]="refundAmount()"
+                  (ngModelChange)="refundAmount.set($event)"
+                  min="0.001"
+                  [max]="order()?.totalAmount ?? 0"
+                  step="0.001"
+                />
+              </div>
+            }
+
+            <div class="od-refund-field">
+              <label class="od-label" for="od-refund-reason">{{ 'order_detail.refund_reason' | translate }} *</label>
+              <textarea
+                id="od-refund-reason"
+                class="ui-input ui-input--textarea"
+                [ngModel]="refundReason()"
+                (ngModelChange)="refundReason.set($event)"
+                rows="3"
+                maxlength="500"
+              ></textarea>
+            </div>
+
+            <div class="od-refund-warning">
+              ⚠ {{ 'order_detail.refund_warning' | translate }}
+            </div>
+
+            @if (refundError()) {
+              <div class="od-refund-error" role="alert">{{ refundError() }}</div>
+            }
+          </div>
+
+          <footer class="od-modal__footer">
+            <button
+              class="od-btn od-btn--ghost"
+              type="button"
+              [disabled]="processingRefund()"
+              (click)="cancelRefundDialog()"
+            >
+              {{ 'common.cancel' | translate }}
+            </button>
+            <button
+              class="od-btn od-btn--danger"
+              type="button"
+              [disabled]="!refundReason().trim() || processingRefund()"
+              (click)="submitRefund()"
+            >
+              @if (processingRefund()) {
+                <span class="od-spinner od-spinner--sm" aria-hidden="true"></span>
+                {{ 'order_detail.processing_refund' | translate }}
+              } @else {
+                {{ 'order_detail.confirm_refund' | translate }}
+              }
+            </button>
+          </footer>
+        </div>
+      </div>
+    }
 
     <!-- ─── Cancel Modal overlay ────────────────────────────────────── -->
     @if (showCancelModal()) {
@@ -1470,6 +1650,145 @@ interface TimelineStep {
         margin: 0;
       }
 
+      /* ────────────────────────── Payment info card ─────────────── */
+      .od-payment-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .od-payment-info__row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .od-payment-info__label {
+        font-size: 0.8125rem;
+        color: var(--text-subtle);
+        font-weight: 500;
+        flex-shrink: 0;
+      }
+
+      .od-payment-info__value {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text);
+        text-align: end;
+      }
+
+      .od-payment-info__mono {
+        font-family: monospace;
+        font-size: 0.8125rem;
+      }
+
+      .od-payment-info__method {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+      }
+
+      .od-payment-info__none {
+        font-size: 0.875rem;
+        color: var(--text-subtle);
+        margin: 0;
+      }
+
+      .od-payment-action-btn {
+        margin-block-start: 1rem;
+      }
+
+      /* Payment status badge */
+      .od-payment-badge {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding-block: 0.2rem;
+        padding-inline: 0.6rem;
+        border-radius: var(--radius-pill);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .od-payment-badge[data-status='paid'] {
+        background: color-mix(in srgb, var(--success) 12%, transparent);
+        color: var(--success);
+        border: 1px solid color-mix(in srgb, var(--success) 25%, transparent);
+      }
+
+      .od-payment-badge[data-status='unpaid'],
+      .od-payment-badge[data-status='pending'] {
+        background: color-mix(in srgb, var(--warning) 12%, transparent);
+        color: var(--warning);
+        border: 1px solid color-mix(in srgb, var(--warning) 25%, transparent);
+      }
+
+      .od-payment-badge[data-status='failed'] {
+        background: color-mix(in srgb, var(--danger) 12%, transparent);
+        color: var(--danger);
+        border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
+      }
+
+      .od-payment-badge[data-status='refunded'],
+      .od-payment-badge[data-status='partially_refunded'] {
+        background: color-mix(in srgb, var(--info) 12%, transparent);
+        color: var(--info);
+        border: 1px solid color-mix(in srgb, var(--info) 25%, transparent);
+      }
+
+      /* Warning button variant */
+      .od-btn--warning {
+        background: color-mix(in srgb, var(--warning) 12%, transparent);
+        color: var(--warning);
+        border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+      }
+
+      .od-btn--warning:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--warning) 20%, transparent);
+        border-color: var(--warning);
+      }
+
+      /* Refund dialog extras */
+      .od-refund-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+
+      .od-refund-radio-row {
+        display: flex;
+        gap: 1rem;
+      }
+
+      .od-refund-radio {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-size: 0.9375rem;
+        cursor: pointer;
+        color: var(--text);
+      }
+
+      .od-refund-warning {
+        padding-block: 0.75rem;
+        padding-inline: 1rem;
+        background: color-mix(in srgb, var(--warning) 8%, transparent);
+        border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+        border-radius: var(--radius-control);
+        font-size: 0.875rem;
+        color: var(--warning);
+      }
+
+      .od-refund-error {
+        padding-block: 0.75rem;
+        padding-inline: 1rem;
+        background: color-mix(in srgb, var(--danger) 8%, transparent);
+        border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+        border-radius: var(--radius-control);
+        font-size: 0.875rem;
+        color: var(--danger);
+      }
+
       /* ────────────────────────── Print styles ───────────────────── */
       @media print {
         :host {
@@ -1533,6 +1852,15 @@ export class OrderDetailComponent implements OnInit {
   /** Cancel modal */
   readonly showCancelModal = signal(false);
   readonly cancelReason = signal('');
+
+  /** Refund dialog */
+  readonly showRefundDialog = signal(false);
+  readonly refundType = signal<'full' | 'partial'>('full');
+  readonly refundAmount = signal(0);
+  readonly refundReason = signal('');
+  readonly processingRefund = signal(false);
+  readonly refundError = signal<string | null>(null);
+  readonly markingPaid = signal(false);
 
   /** Parsed address from JSON string */
   readonly parsedAddress = computed<ParsedAddress | null>(() => {
@@ -1665,6 +1993,87 @@ export class OrderDetailComponent implements OnInit {
           this.showCancelModal.set(false);
         },
       });
+  }
+
+  markAsPaid(): void {
+    const ord = this.order();
+    if (!ord || this.markingPaid()) return;
+    if (!window.confirm('Mark this order as paid?')) return;
+    this.markingPaid.set(true);
+    this.ordersService.markOrderPaid(ord.orderId).subscribe({
+      next: () => {
+        this.markingPaid.set(false);
+        this.order.update((o) =>
+          o
+            ? {
+                ...o,
+                paymentInfo: o.paymentInfo
+                  ? { ...o.paymentInfo, paymentStatus: 'paid' }
+                  : o.paymentInfo,
+              }
+            : o,
+        );
+        this.triggerSuccessBanner();
+      },
+      error: () => {
+        this.markingPaid.set(false);
+        this.updateError.set(true);
+      },
+    });
+  }
+
+  openRefundDialog(): void {
+    const ord = this.order();
+    if (!ord?.paymentInfo) return;
+    this.refundType.set('full');
+    this.refundAmount.set(ord.totalAmount ?? 0);
+    this.refundReason.set('');
+    this.refundError.set(null);
+    this.showRefundDialog.set(true);
+  }
+
+  cancelRefundDialog(): void {
+    this.showRefundDialog.set(false);
+  }
+
+  submitRefund(): void {
+    const ord = this.order();
+    if (!ord || !this.refundReason().trim() || this.processingRefund()) return;
+    this.processingRefund.set(true);
+    this.refundError.set(null);
+
+    const payload: RefundPayload = {
+      amount:
+        this.refundType() === 'full'
+          ? (ord.totalAmount ?? 0)
+          : this.refundAmount(),
+      reason: this.refundReason(),
+      refundType: this.refundType(),
+    };
+
+    this.ordersService.refundOrder(ord.orderId, payload).subscribe({
+      next: () => {
+        this.processingRefund.set(false);
+        this.showRefundDialog.set(false);
+        this.order.update((o) =>
+          o
+            ? {
+                ...o,
+                paymentInfo: o.paymentInfo
+                  ? { ...o.paymentInfo, paymentStatus: 'refunded' }
+                  : o.paymentInfo,
+              }
+            : o,
+        );
+        this.triggerSuccessBanner();
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.processingRefund.set(false);
+        this.refundError.set(
+          err?.error?.message ?? 'order_detail.refund_error',
+        );
+      },
+    });
   }
 
   goBack(): void {

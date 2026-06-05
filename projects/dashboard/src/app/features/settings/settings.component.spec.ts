@@ -29,6 +29,16 @@ function buildFixture() {
     updateTax: jasmine.createSpy('updateTax').and.returnValue(of({})),
     getPaymentMethods: jasmine.createSpy('getPaymentMethods').and.returnValue(of({ methods: [{ key: 'cash', isEnabled: true }, { key: 'knet', isEnabled: false }] })),
     updatePaymentMethods: jasmine.createSpy('updatePaymentMethods').and.returnValue(of({})),
+    getStaffAccess: jasmine.createSpy('getStaffAccess').and.returnValue(of({ defaultInviteRole: 'staff', requireEmailVerification: true, autoApproveStaff: false, sessionTimeoutMinutes: 1440, restrictByIp: false, allowedIpRanges: [] })),
+    updateStaffAccess: jasmine.createSpy('updateStaffAccess').and.returnValue(of({})),
+    getPaymentConfigs: jasmine.createSpy('getPaymentConfigs').and.returnValue(of([])),
+    updatePaymentConfig: jasmine.createSpy('updatePaymentConfig').and.returnValue(of({
+      id: 'cfg-1', providerKey: 'myfatoorah', isActive: true, isLiveMode: false,
+      apiKeyMasked: '••••3f9a', webhookSecretMasked: '••••ab12', merchantId: null,
+      enabledMethods: ['knet'], displayName: null, sortOrder: 0,
+    })),
+    testPaymentConfig: jasmine.createSpy('testPaymentConfig').and.returnValue(of({ success: true, message: 'Connected' })),
+    deletePaymentConfig: jasmine.createSpy('deletePaymentConfig').and.returnValue(of(undefined)),
   };
 
   TestBed.configureTestingModule({
@@ -163,5 +173,99 @@ describe('SettingsComponent', () => {
     fixture.componentInstance.savePayments();
     expect(mockSettings.updatePaymentMethods).toHaveBeenCalled();
     tick(3001);
+  }));
+
+  it('should call getPaymentConfigs on init', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    expect(mockSettings.getPaymentConfigs).toHaveBeenCalled();
+  }));
+
+  it('should open gateway dialog when openAddGateway() is called', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.openAddGateway();
+    expect(fixture.componentInstance.showGatewayDialog()).toBeTrue();
+    expect(fixture.componentInstance.editingGateway()).toBeNull();
+  }));
+
+  it('should close dialog when cancelGatewayDialog() is called', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.openAddGateway();
+    fixture.componentInstance.cancelGatewayDialog();
+    expect(fixture.componentInstance.showGatewayDialog()).toBeFalse();
+    expect(fixture.componentInstance.editingGateway()).toBeNull();
+  }));
+
+  it('should set liveModeWarning when live mode is toggled on', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    expect(fixture.componentInstance.liveModeWarning()).toBeFalse();
+    fixture.componentInstance.onLiveModeChange(true);
+    expect(fixture.componentInstance.liveModeWarning()).toBeTrue();
+    fixture.componentInstance.onLiveModeChange(false);
+    expect(fixture.componentInstance.liveModeWarning()).toBeFalse();
+  }));
+
+  it('should toggle method in enabledMethods array', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.gatewayForm.enabledMethods = [];
+    fixture.componentInstance.toggleMethod('knet');
+    expect(fixture.componentInstance.gatewayForm.enabledMethods).toContain('knet');
+    fixture.componentInstance.toggleMethod('knet');
+    expect(fixture.componentInstance.gatewayForm.enabledMethods).not.toContain('knet');
+  }));
+
+  it('should call testPaymentConfig when testGatewayConnection() is called', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.gatewayForm.apiKey = 'test-api-key';
+    fixture.componentInstance.gatewayForm.providerKey = 'myfatoorah';
+    fixture.componentInstance.testGatewayConnection();
+    tick();
+    expect(mockSettings.testPaymentConfig).toHaveBeenCalledWith('myfatoorah', 'test-api-key');
+    expect(fixture.componentInstance.gatewayTestResult()?.success).toBeTrue();
+    expect(fixture.componentInstance.testingGateway()).toBeFalse();
+  }));
+
+  it('should call updatePaymentConfig and close dialog on saveGateway()', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.openAddGateway();
+    fixture.componentInstance.gatewayForm.apiKey = 'live-api-key';
+    fixture.componentInstance.gatewayForm.webhookSecret = 'secret';
+    fixture.componentInstance.saveGateway();
+    tick();
+    expect(mockSettings.updatePaymentConfig).toHaveBeenCalled();
+    expect(fixture.componentInstance.showGatewayDialog()).toBeFalse();
+    expect(fixture.componentInstance.savingGateway()).toBeFalse();
+    expect(fixture.componentInstance.paymentConfigs().length).toBe(1);
+    expect(fixture.componentInstance.paymentConfigs()[0].id).toBe('cfg-1');
+  }));
+
+  it('should call deletePaymentConfig after confirm (window.confirm spy returns true)', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    // Pre-load a config so the filter has something to remove
+    fixture.componentInstance.paymentConfigs.set([{
+      id: 'cfg-1', providerKey: 'myfatoorah', isActive: true, isLiveMode: false,
+      apiKeyMasked: '••••3f9a', webhookSecretMasked: null, merchantId: null,
+      enabledMethods: [], displayName: null, sortOrder: 0,
+    }]);
+    spyOn(window, 'confirm').and.returnValue(true);
+    fixture.componentInstance.deleteGateway('cfg-1');
+    tick();
+    expect(mockSettings.deletePaymentConfig).toHaveBeenCalledWith('cfg-1');
+    expect(fixture.componentInstance.paymentConfigs().length).toBe(0);
   }));
 });

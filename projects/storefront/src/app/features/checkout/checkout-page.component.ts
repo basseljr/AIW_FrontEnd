@@ -11,7 +11,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
@@ -270,6 +270,18 @@ type CheckoutStep = 'delivery' | 'payment';
 
         @if (step() === 'payment') {
           <!-- Step 2: Payment -->
+
+          <!-- Payment-failed banner -->
+          @if (paymentFailedBanner()) {
+            <div class="sf-checkout__failed-banner" role="alert">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+              {{ 'checkout.payment_failed_banner' | translate }}
+              <button class="sf-checkout__failed-banner-dismiss" type="button" (click)="paymentFailedBanner.set(false)" [attr.aria-label]="'common.close' | translate">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          }
+
           <div class="sf-checkout__step-content">
             <div class="sf-checkout__layout-2col">
               <!-- Payment methods + place order -->
@@ -284,7 +296,8 @@ type CheckoutStep = 'delivery' | 'payment';
                     <!-- No methods from API — show cash fallback -->
                     <label class="sf-checkout__method-option" [class.sf-checkout__method-option--active]="selectedMethod() === 'cash'">
                       <input type="radio" name="payMethod" value="cash" [checked]="selectedMethod() === 'cash'" (change)="selectedMethod.set('cash')" />
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                      <!-- Cash icon -->
+                      <svg class="sf-checkout__method-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 6v.5M12 17.5V18M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-1.25 2-2.5 2.5S9.5 13 9.5 14.5a2.5 2.5 0 0 0 5 0"/></svg>
                       <div>
                         <p class="sf-checkout__method-name">{{ 'checkout.cash_on_delivery' | translate }}</p>
                         <p class="sf-checkout__method-desc">{{ 'checkout.cash_desc' | translate }}</p>
@@ -292,13 +305,34 @@ type CheckoutStep = 'delivery' | 'payment';
                     </label>
                   } @else {
                     @for (method of paymentMethods(); track method.key) {
-                      <label class="sf-checkout__method-option" [class.sf-checkout__method-option--active]="selectedMethod() === method.key">
-                        <input type="radio" name="payMethod" [value]="method.key" [checked]="selectedMethod() === method.key" (change)="selectedMethod.set(method.key)" />
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-                        <div>
-                          <p class="sf-checkout__method-name">{{ lang() === 'ar' ? (method.labelAr || method.label) : method.label }}</p>
-                        </div>
-                      </label>
+                      <div class="sf-checkout__method-wrap">
+                        <label class="sf-checkout__method-option" [class.sf-checkout__method-option--active]="selectedMethod() === method.key">
+                          <input type="radio" name="payMethod" [value]="method.key" [checked]="selectedMethod() === method.key" (change)="selectedMethod.set(method.key)" />
+                          <!-- Method icon by key -->
+                          @if (method.key === 'cash') {
+                            <svg class="sf-checkout__method-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 6v.5M12 17.5V18M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-1.25 2-2.5 2.5S9.5 13 9.5 14.5a2.5 2.5 0 0 0 5 0"/></svg>
+                          } @else if (method.key === 'apple_pay') {
+                            <svg class="sf-checkout__method-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 1.5C7 4.5 6 5.5 6 7c1.2-.1 2.5-.7 3.3-1.5.8-.8 1.3-2 1.3-3.5zm1.5.1c0 1.5.5 2.7 1.3 3.5.8.8 2 1.4 3.2 1.4-.1-1.5-1-2.5-2-3.3-.9-.7-1.8-1.1-2.5-1.6zM7 9.5C5.3 9.5 4 10.8 4 13c0 3.4 2.5 8 5 8 1 0 1.8-.5 2.5-.5s1.5.5 2.5.5c2.5 0 5-4.6 5-8 0-2.2-1.3-3.5-3-3.5-.9 0-1.7.4-2.3.9-.5.4-1 .6-1.7.6s-1.2-.2-1.7-.6C9.7 9.9 9 9.5 8 9.5H7z"/></svg>
+                          } @else if (method.key === 'knet') {
+                            <span class="sf-checkout__method-icon sf-checkout__method-icon--knet" aria-hidden="true">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                            </span>
+                          } @else {
+                            <!-- Generic card icon for 'card' and others -->
+                            <svg class="sf-checkout__method-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                          }
+                          <div>
+                            <p class="sf-checkout__method-name">{{ lang() === 'ar' ? (method.labelAr || method.label) : method.label }}</p>
+                          </div>
+                        </label>
+                        <!-- Online redirect note (shown when method is selected and not cash) -->
+                        @if (method.key !== 'cash' && selectedMethod() === method.key) {
+                          <div class="sf-checkout__redirect-note">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            {{ 'checkout.online_payment_redirect_note' | translate }}
+                          </div>
+                        }
+                      </div>
                     }
                   }
 
@@ -381,6 +415,16 @@ type CheckoutStep = 'delivery' | 'payment';
         }
       </div>
     </div>
+
+    <!-- Redirecting to payment overlay -->
+    @if (redirectingToPayment()) {
+      <div class="sf-checkout__redirect-overlay" role="status" aria-live="polite">
+        <div class="sf-checkout__redirect-box">
+          <span class="sf-checkout__redirect-spinner" aria-hidden="true"></span>
+          <p class="sf-checkout__redirect-msg">{{ 'checkout.redirecting_to_payment' | translate }}</p>
+        </div>
+      </div>
+    }
   `,
   styles: [`
     .sf-checkout {
@@ -718,12 +762,114 @@ type CheckoutStep = 'delivery' | 'payment';
     @keyframes sf-spin {
       to { transform: rotate(360deg); }
     }
+
+    /* Payment method icon */
+    .sf-checkout__method-icon {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+      color: var(--color-on-surface-variant, #514534);
+      flex-shrink: 0;
+    }
+    .sf-checkout__method-option--active .sf-checkout__method-icon { color: var(--color-primary, #805600); }
+    .sf-checkout__method-icon--knet {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .sf-checkout__method-icon--knet svg { inline-size: 1.25rem; block-size: 1.25rem; }
+
+    /* Method wrap (holds option + note) */
+    .sf-checkout__method-wrap { display: flex; flex-direction: column; gap: 0; }
+
+    /* Online redirect note */
+    .sf-checkout__redirect-note {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding-block: 0.5rem;
+      padding-inline: 1rem 1rem;
+      background: rgba(128,86,0,0.05);
+      border-inline-start: 2px solid var(--color-primary, #805600);
+      border-end-start-radius: 8px;
+      border-end-end-radius: 8px;
+      font-size: 0.8125rem;
+      color: var(--color-primary, #805600);
+      margin-block-start: -2px;
+    }
+    .sf-checkout__redirect-note svg { inline-size: 0.875rem; block-size: 0.875rem; flex-shrink: 0; }
+
+    /* Payment-failed banner */
+    .sf-checkout__failed-banner {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      padding: 0.875rem 1rem;
+      background: rgba(220,38,38,0.08);
+      border: 1.5px solid rgba(220,38,38,0.3);
+      border-radius: 10px;
+      font-size: 0.9375rem;
+      color: var(--color-error, #dc2626);
+      margin-block-end: 1.25rem;
+    }
+    .sf-checkout__failed-banner svg:first-child { inline-size: 1.125rem; block-size: 1.125rem; flex-shrink: 0; }
+    .sf-checkout__failed-banner-dismiss {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-inline-start: auto;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--color-error, #dc2626);
+      padding: 0.25rem;
+      border-radius: 4px;
+      transition: opacity 0.15s;
+    }
+    .sf-checkout__failed-banner-dismiss:hover { opacity: 0.7; }
+    .sf-checkout__failed-banner-dismiss svg { inline-size: 1rem; block-size: 1rem; }
+
+    /* Redirect overlay */
+    .sf-checkout__redirect-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .sf-checkout__redirect-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      background: var(--color-surface, #fff);
+      border-radius: 16px;
+      padding: 2rem 2.5rem;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .sf-checkout__redirect-spinner {
+      inline-size: 2.5rem;
+      block-size: 2.5rem;
+      border: 3px solid rgba(128,86,0,0.15);
+      border-block-start-color: var(--color-primary, #805600);
+      border-radius: 50%;
+      animation: sf-spin 0.7s linear infinite;
+    }
+    .sf-checkout__redirect-msg {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--color-on-surface, #1e1b17);
+      margin: 0;
+    }
   `],
 })
 export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('mapContainer') mapContainer!: ElementRef<HTMLDivElement>;
 
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly cartService = inject(CartService);
   private readonly checkoutService = inject(CheckoutService);
   private readonly langToggle = inject(LanguageToggleService);
@@ -748,6 +894,8 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly detailsError = signal<string | null>(null);
   readonly placingOrder = signal(false);
   readonly paymentError = signal<string | null>(null);
+  readonly paymentFailedBanner = signal(false);
+  readonly redirectingToPayment = signal(false);
 
   private defaultBranch: StorefrontBranch | null = null;
 
@@ -779,6 +927,12 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private mapInstance: any = null;
 
   ngOnInit(): void {
+    const payment = this.route.snapshot.queryParamMap.get('payment');
+    if (payment === 'failed') {
+      this.paymentFailedBanner.set(true);
+      this.step.set('payment');
+    }
+
     this.checkoutService.getBranches().subscribe((branches) => {
       if (branches.length > 0) {
         this.defaultBranch = branches[0];
@@ -937,7 +1091,13 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
       next: (res) => {
         this.placingOrder.set(false);
         if (res.paymentUrl) {
-          window.location.href = res.paymentUrl;
+          this.redirectingToPayment.set(true);
+          this.cdr.markForCheck();
+          setTimeout(() => {
+            if (isPlatformBrowser(this.platformId)) {
+              window.location.href = res.paymentUrl!;
+            }
+          }, 1000);
         } else {
           this.cartService.clear();
           this.router.navigate(['/', lang, 'order-confirmation', res.order.id]);

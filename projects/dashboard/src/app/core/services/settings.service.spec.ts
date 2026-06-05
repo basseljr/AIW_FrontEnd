@@ -46,7 +46,16 @@ describe('SettingsService', () => {
   });
 
   it('updateDelivery() calls PUT /tenant-admin/settings/delivery', () => {
-    const body = { minOrderAmount: 1, freeDeliveryThreshold: null };
+    const body = {
+      minOrderAmount: 1,
+      freeDeliveryThreshold: null,
+      deliveryFeeType: 'flat' as const,
+      flatDeliveryFee: null,
+      maxDeliveryDistanceKm: null,
+      estimatedDeliveryMinutes: null,
+      distanceTiers: [],
+      deliveryNotes: null,
+    };
     service.updateDelivery(body).subscribe();
     const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/delivery`);
     expect(req.request.method).toBe('PUT');
@@ -81,5 +90,53 @@ describe('SettingsService', () => {
     const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/branding`);
     expect(req.request.method).toBe('PUT');
     req.flush(body);
+  });
+
+  it('getPaymentConfigs() calls GET /tenant-admin/settings/payment-configs', () => {
+    service.getPaymentConfigs().subscribe();
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/payment-configs`);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('getPaymentConfigs() returns [] on HTTP error', () => {
+    let result: any;
+    service.getPaymentConfigs().subscribe(v => (result = v));
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/payment-configs`);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+    expect(result).toEqual([]);
+  });
+
+  it('updatePaymentConfig() calls PUT /tenant-admin/settings/payment-configs', () => {
+    const input = {
+      providerKey: 'myfatoorah' as const,
+      isActive: true,
+      isLiveMode: false,
+      apiKey: 'key',
+      webhookSecret: 'secret',
+      merchantId: null,
+      enabledMethods: ['knet'],
+      displayName: null,
+    };
+    service.updatePaymentConfig(input).subscribe();
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/payment-configs`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.withCredentials).toBeTrue();
+    req.flush({ id: 'cfg-1', ...input, apiKeyMasked: '••••', webhookSecretMasked: '••••', sortOrder: 0 });
+  });
+
+  it('testPaymentConfig() calls POST /tenant-admin/settings/payment-configs/test', () => {
+    service.testPaymentConfig('myfatoorah', 'my-api-key').subscribe();
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/payment-configs/test`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ providerKey: 'myfatoorah', apiKey: 'my-api-key' });
+    req.flush({ success: true, message: 'Connected' });
+  });
+
+  it('deletePaymentConfig() calls DELETE /tenant-admin/settings/payment-configs/:id', () => {
+    service.deletePaymentConfig('cfg-1').subscribe();
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/settings/payment-configs/cfg-1`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
   });
 });

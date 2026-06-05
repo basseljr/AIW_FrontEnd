@@ -8,6 +8,7 @@ import {
   CheckoutPayload,
   SetCheckoutDetailsPayload,
   PaymentInitResponse,
+  PaymentVerifyResult,
   OrderConfirmation,
   PaymentMethodOption,
   StorefrontBranch,
@@ -55,6 +56,14 @@ export class CheckoutService {
     return this.http.post<PaymentInitResponse>(
       `${this.baseUrl}/storefront/checkout/payment`,
       payload,
+      { withCredentials: true },
+    );
+  }
+
+  verifyPayment(orderId: string, gatewayPaymentId: string): Observable<PaymentVerifyResult> {
+    return this.http.post<PaymentVerifyResult>(
+      `${this.baseUrl}/storefront/orders/${orderId}/verify-payment`,
+      { gatewayPaymentId },
       { withCredentials: true },
     );
   }

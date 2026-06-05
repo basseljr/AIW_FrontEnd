@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { API_BASE_URL } from '@shared/api';
 import {
@@ -31,6 +32,7 @@ import {
   OverviewResponse,
   PastDueTenant,
   PaymentGatewayConfig,
+  PaymentHealthSummary,
   PlatformSettings,
   SetFeatureFlagOverrideRequest,
   SmsTemplateRow,
@@ -47,6 +49,7 @@ import {
   TenantImpersonationToken,
   TenantListItem,
   TenantOverviewKpis,
+  TenantPaymentSummary,
   TenantRevenuePoint,
   TenantStatus,
   TenantSubscription,
@@ -220,6 +223,20 @@ export class SuperAdminApiService {
       this.admin(`/tenants/${id}/domains`),
       { withCredentials: true },
     );
+  }
+
+  getTenantPaymentSummary(tenantId: string): Observable<TenantPaymentSummary | null> {
+    return this.http.get<TenantPaymentSummary>(
+      this.admin(`/tenants/${tenantId}/payment-summary`),
+      { withCredentials: true },
+    ).pipe(catchError(() => of(null)));
+  }
+
+  getPaymentHealth(): Observable<PaymentHealthSummary | null> {
+    return this.http.get<PaymentHealthSummary>(
+      this.admin('/billing/payment-health'),
+      { withCredentials: true },
+    ).pipe(catchError(() => of(null)));
   }
 
   // SUBSCRIPTIONS ------------------------------------------------------------

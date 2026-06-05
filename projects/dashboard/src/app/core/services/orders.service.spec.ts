@@ -61,4 +61,24 @@ describe('OrdersService', () => {
     expect(req.request.body).toEqual(body);
     req.flush({ orderId: id, status: 'confirmed' });
   });
+
+  it('markOrderPaid(id) calls PATCH /tenant-admin/orders/{id}/mark-paid with empty body', () => {
+    const id = 'order-50';
+    service.markOrderPaid(id).subscribe();
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/orders/${id}/mark-paid`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.withCredentials).toBeTrue();
+    req.flush({ success: true });
+  });
+
+  it('refundOrder(id, payload) calls POST /tenant-admin/orders/{id}/refund with correct body', () => {
+    const id = 'order-55';
+    const payload = { amount: 5.500, reason: 'Customer request', refundType: 'partial' as const };
+    service.refundOrder(id, payload).subscribe();
+    const req = httpMock.expectOne(`${BASE}/tenant-admin/orders/${id}/refund`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+    expect(req.request.withCredentials).toBeTrue();
+    req.flush({ success: true });
+  });
 });

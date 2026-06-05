@@ -164,6 +164,12 @@ const NAV_SECTIONS: NavSection[] = [
         roles: ['owner'],
       },
       {
+        labelKey: 'nav.storefront_editor',
+        route: '/storefront-editor',
+        icon: '🎨',
+        roles: ['owner', 'manager'],
+      },
+      {
         labelKey: 'nav.settings',
         route: '/settings',
         icon: '⚙️',
@@ -179,6 +185,12 @@ const NAV_SECTIONS: NavSection[] = [
         route: '/billing',
         icon: '💳',
         roles: ['owner'],
+      },
+      {
+        labelKey: 'nav.invoices',
+        route: '/invoices',
+        icon: '🧾',
+        roles: ['owner', 'accountant'],
       },
       {
         labelKey: 'nav.payments',

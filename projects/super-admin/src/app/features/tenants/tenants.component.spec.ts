@@ -93,4 +93,43 @@ describe('TenantsComponent', () => {
     expect(fixture.componentInstance.badgeForStatus('trial')).toBe('sa-badge--warning');
     expect(fixture.componentInstance.badgeForStatus('suspended')).toBe('sa-badge--danger');
   });
+
+  it('should show Sandbox badge for tenants with paymentConfigured=true and isLiveModeEnabled=false', () => {
+    const fixture = TestBed.createComponent(TenantsComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/admin/tenants').flush([
+      makeTenant({ id: '1', paymentConfigured: true, isLiveModeEnabled: false }),
+    ]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const badges = el.querySelectorAll('.sa-sandbox-badge');
+    expect(badges.length).toBe(1);
+    // The amber sandbox badge should be present, not the neutral "No Payment" badge
+    expect(badges[0].classList.contains('sa-badge--amber')).toBeTrue();
+  });
+
+  it('should show No Payment badge for tenants with paymentConfigured=false', () => {
+    const fixture = TestBed.createComponent(TenantsComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/admin/tenants').flush([
+      makeTenant({ id: '1', paymentConfigured: false, isLiveModeEnabled: false }),
+    ]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const badges = el.querySelectorAll('.sa-sandbox-badge');
+    expect(badges.length).toBe(1);
+    expect(badges[0].classList.contains('sa-badge--neutral')).toBeTrue();
+  });
+
+  it('should NOT show any payment badge for tenants with isLiveModeEnabled=true', () => {
+    const fixture = TestBed.createComponent(TenantsComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/admin/tenants').flush([
+      makeTenant({ id: '1', paymentConfigured: true, isLiveModeEnabled: true }),
+    ]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const badges = el.querySelectorAll('.sa-sandbox-badge');
+    expect(badges.length).toBe(0);
+  });
 });

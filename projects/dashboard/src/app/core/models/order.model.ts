@@ -100,6 +100,7 @@ export interface OrderDetail {
   incentives: OrderIncentives;
   lineItems: OrderLineItem[];
   paymentDetails: PaymentDetail[];
+  paymentInfo?: PaymentInfo;
 }
 
 export interface OrderFilters {
@@ -128,4 +129,20 @@ export interface ParsedAddress {
   city?: string;
   apartment?: string;
   instructions?: string;
+}
+
+export interface PaymentInfo {
+  paymentMethod: string;       // 'knet' | 'card' | 'cash' | 'apple_pay' etc.
+  paymentStatus: string;       // 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded' | 'unpaid'
+  amount: number;
+  currency: string;
+  transactionId: string | null;
+  providerKey: string | null;  // 'myfatoorah' | 'tap' | null for cash
+  paidAt: string | null;       // ISO 8601
+}
+
+export interface RefundPayload {
+  amount: number;
+  reason: string;
+  refundType: 'full' | 'partial';
 }

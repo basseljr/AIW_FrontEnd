@@ -19,6 +19,7 @@ import {
   TenantDetail,
   TenantDomainInfo,
   TenantOverviewKpis,
+  TenantPaymentSummary,
   TenantRevenuePoint,
   TenantSubscription,
   TenantUserSummary,
@@ -51,6 +52,7 @@ export class TenantDetailComponent implements OnInit {
   readonly users = signal<TenantUserSummary[]>([]);
   readonly customers = signal<TenantCustomerSummary[]>([]);
   readonly domains = signal<TenantDomainInfo[]>([]);
+  readonly paymentSummary = signal<TenantPaymentSummary | null>(null);
 
   readonly tabs: { key: TabKey; labelKey: string }[] = [
     { key: 'overview', labelKey: 'tenant.tab.overview' },
@@ -71,6 +73,7 @@ export class TenantDetailComponent implements OnInit {
       next: (t) => {
         this.tenant.set(t);
         this.loadOverview(id);
+        this.api.getTenantPaymentSummary(id).subscribe((s) => this.paymentSummary.set(s));
         this.loading.set(false);
       },
       error: () => {

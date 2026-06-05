@@ -9,6 +9,51 @@
     </button>
   </div>
 
+  <!-- Payment Health Section -->
+  <section class="sa-payment-health">
+    <h2 class="sa-section-title">{{ 'billing.payment_health_title' | translate }}</h2>
+    @if (paymentHealth(); as ph) {
+      <div class="sa-payment-health__cards">
+        <div class="sa-stat-card">
+          <div class="sa-stat-card__icon sa-stat-card__icon--green">✅</div>
+          <div>
+            <p class="sa-stat-card__value">{{ ph.tenantsWithLivePayment }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.tenants_live_payment' | translate }}</p>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-card__icon sa-stat-card__icon--amber">🧪</div>
+          <div>
+            <p class="sa-stat-card__value">{{ ph.tenantsOnSandbox }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.tenants_on_sandbox' | translate }}</p>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-card__icon sa-stat-card__icon--blue">💳</div>
+          <div>
+            <p class="sa-stat-card__value">{{ ph.totalTransactionsThisMonth }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.transactions_this_month' | translate }}</p>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-card__icon sa-stat-card__icon--red">↩</div>
+          <div>
+            <p class="sa-stat-card__value">{{ ph.totalRefundsThisMonth }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.refunds_this_month' | translate }}</p>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="sa-payment-health__cards">
+        @for (_ of [1,2,3,4]; track $index) {
+          <div class="sa-stat-card sa-stat-card--skeleton">
+            <div class="sa-skel" style="block-size: 2.5rem; inline-size: 100%;"></div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
   @if (summary(); as s) {
     <div class="sa-billing__summary">
       <div class="sa-card sa-billing__metric">

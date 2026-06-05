@@ -117,6 +117,14 @@ export interface OrderConfirmation {
   trackingToken?: string;
 }
 
+export interface PaymentVerifyResult {
+  success: boolean;
+  status: string; // 'Paid' | 'Failed' | 'Pending' | 'Cancelled'
+  transactionId: string | null;
+  amountPaid: number | null;
+  failureReason: string | null;
+}
+
 export interface TrackingTimelineStep {
   status: string;
   label: string;

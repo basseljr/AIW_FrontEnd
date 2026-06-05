@@ -2,11 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnInit,
-  computed,
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -23,7 +22,38 @@ import { OrderConfirmation } from '../../../core/models/checkout.model';
   template: `
     <div class="sf-confirm">
       <div class="sf-confirm__inner">
-        @if (loading()) {
+        @if (verifying()) {
+          <!-- Payment verification in progress -->
+          <div class="sf-confirm__verifying" role="status" aria-live="polite">
+            <span class="sf-confirm__verifying-spinner" aria-hidden="true"></span>
+            <p class="sf-confirm__verifying-msg">{{ 'confirm.verifying_payment' | translate }}</p>
+          </div>
+        } @else if (paymentStatus() === 'failed') {
+          <!-- Payment failed state -->
+          <div class="sf-confirm__failed-card">
+            <div class="sf-confirm__failed-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+            <h1 class="sf-confirm__failed-title">{{ 'confirm.payment_failed' | translate }}</h1>
+            <p class="sf-confirm__failed-sub">
+              @if (paymentFailureReason()) {
+                {{ paymentFailureReason() }}
+              } @else {
+                {{ 'confirm.payment_failed_sub' | translate }}
+              }
+            </p>
+            <div class="sf-confirm__failed-actions">
+              <a class="sf-confirm__failed-retry-btn" [routerLink]="['/', lang(), 'checkout']">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+                {{ 'confirm.try_again' | translate }}
+              </a>
+              <button class="sf-confirm__failed-cash-btn" type="button" (click)="payWithCash()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 6v.5M12 17.5V18M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-1.25 2-2.5 2.5S9.5 13 9.5 14.5a2.5 2.5 0 0 0 5 0"/></svg>
+                {{ 'confirm.pay_with_cash' | translate }}
+              </button>
+            </div>
+          </div>
+        } @else if (loading()) {
           <div class="sf-confirm__skeleton">
             <ui-skeleton variant="block" height="300px" />
           </div>
@@ -64,7 +94,15 @@ import { OrderConfirmation } from '../../../core/models/checkout.model';
                     </div>
                     <div>
                       <p class="sf-confirm__info-label">{{ 'confirm.order_number' | translate }}</p>
-                      <p class="sf-confirm__info-value sf-confirm__info-value--primary">{{ order()!.orderNumber }}</p>
+                      <p class="sf-confirm__info-value sf-confirm__info-value--primary">
+                        {{ order()!.orderNumber }}
+                        @if (paymentStatus() === 'verified') {
+                          <span class="sf-confirm__payment-verified-badge">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                            {{ 'confirm.payment_verified' | translate }}
+                          </span>
+                        }
+                      </p>
                     </div>
                   </div>
                   <div class="sf-confirm__info-card">
@@ -325,19 +363,159 @@ import { OrderConfirmation } from '../../../core/models/checkout.model';
       font-weight: 700;
       text-decoration: none;
     }
+
+    /* Payment verified badge */
+    .sf-confirm__payment-verified-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: rgba(22,163,74,0.12);
+      border: 1px solid rgba(22,163,74,0.3);
+      border-radius: 9999px;
+      padding-block: 0.125rem;
+      padding-inline: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--color-success, #16a34a);
+      margin-inline-start: 0.5rem;
+      vertical-align: middle;
+    }
+    .sf-confirm__payment-verified-badge svg { inline-size: 0.75rem; block-size: 0.75rem; }
+
+    /* Verifying state */
+    .sf-confirm__verifying {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+      min-block-size: 40vh;
+    }
+    .sf-confirm__verifying-spinner {
+      inline-size: 3rem;
+      block-size: 3rem;
+      border: 3px solid rgba(128,86,0,0.15);
+      border-block-start-color: var(--color-primary, #805600);
+      border-radius: 50%;
+      animation: sf-confirm-spin 0.8s linear infinite;
+    }
+    .sf-confirm__verifying-msg {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--color-on-surface, #1e1b17);
+      margin: 0;
+    }
+    @keyframes sf-confirm-spin { to { transform: rotate(360deg); } }
+
+    /* Payment failed card */
+    .sf-confirm__failed-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      max-inline-size: 30rem;
+      margin-inline: auto;
+      margin-block-start: 4rem;
+      padding: 2.5rem 2rem;
+      background: var(--color-surface, #fff);
+      border-radius: 20px;
+      box-shadow: 0 1px 8px rgba(0,0,0,0.08);
+      text-align: center;
+    }
+    .sf-confirm__failed-icon {
+      inline-size: 4.5rem;
+      block-size: 4.5rem;
+      border-radius: 50%;
+      background: rgba(220,38,38,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sf-confirm__failed-icon svg { inline-size: 2rem; block-size: 2rem; color: var(--color-error, #dc2626); }
+    .sf-confirm__failed-title { font-size: 1.5rem; font-weight: 800; color: var(--color-error, #dc2626); margin: 0; }
+    .sf-confirm__failed-sub { font-size: 0.9375rem; color: var(--color-on-surface-variant, #514534); margin: 0; }
+    .sf-confirm__failed-actions { display: flex; flex-direction: column; gap: 0.75rem; inline-size: 100%; margin-block-start: 0.5rem; }
+    .sf-confirm__failed-retry-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding-block: 0.875rem;
+      padding-inline: 2rem;
+      background: var(--color-error, #dc2626);
+      color: #fff;
+      border-radius: 9999px;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+    .sf-confirm__failed-retry-btn:hover { opacity: 0.88; }
+    .sf-confirm__failed-retry-btn svg { inline-size: 1rem; block-size: 1rem; }
+    .sf-confirm__failed-cash-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding-block: 0.875rem;
+      padding-inline: 2rem;
+      background: var(--color-surface-container, #f4ede5);
+      border: 2px solid var(--color-outline-variant, #d6c4ad);
+      color: var(--color-on-surface, #1e1b17);
+      border-radius: 9999px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+    .sf-confirm__failed-cash-btn:hover { border-color: var(--color-primary, #805600); }
+    .sf-confirm__failed-cash-btn svg { inline-size: 1rem; block-size: 1rem; color: var(--color-on-surface-variant, #514534); }
   `],
 })
 export class OrderConfirmationComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly checkoutService = inject(CheckoutService);
   private readonly langToggle = inject(LanguageToggleService);
 
   readonly lang = this.langToggle.current;
   readonly loading = signal(true);
   readonly order = signal<OrderConfirmation | null>(null);
+  readonly verifying = signal(false);
+  readonly paymentStatus = signal<'verified' | 'failed' | null>(null);
+  readonly paymentFailureReason = signal<string | null>(null);
 
   ngOnInit(): void {
     const orderId = this.route.snapshot.paramMap.get('orderId') ?? '';
+    const ref = this.route.snapshot.queryParamMap.get('ref');
+
+    if (ref) {
+      this.verifying.set(true);
+      this.loading.set(false);
+      this.checkoutService.verifyPayment(orderId, ref).subscribe({
+        next: (result) => {
+          this.verifying.set(false);
+          this.paymentStatus.set(result.success ? 'verified' : 'failed');
+          if (!result.success) {
+            this.paymentFailureReason.set(result.failureReason);
+          }
+          if (result.success) {
+            this.loading.set(true);
+            this.loadConfirmation(orderId);
+          }
+        },
+        error: () => {
+          this.verifying.set(false);
+          this.paymentStatus.set('failed');
+        },
+      });
+    } else {
+      this.loadConfirmation(orderId);
+    }
+  }
+
+  private loadConfirmation(orderId: string): void {
     this.checkoutService.getConfirmation(orderId).subscribe({
       next: (data) => {
         this.order.set(data);
@@ -345,5 +523,10 @@ export class OrderConfirmationComponent implements OnInit {
       },
       error: () => this.loading.set(false),
     });
+  }
+
+  payWithCash(): void {
+    const lang = this.lang();
+    this.router.navigate(['/', lang, 'checkout'], { queryParams: { preferCash: 'true' } });
   }
 }
