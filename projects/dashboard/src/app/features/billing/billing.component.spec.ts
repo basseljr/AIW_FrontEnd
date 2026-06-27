@@ -3,6 +3,8 @@ import { of, throwError } from 'rxjs';
 import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { BillingService } from '../../core/services/billing.service';
+import { SettingsService } from '../../core/services/settings.service';
+import { DashboardAuthService } from '../../core/services/dashboard-auth.service';
 import { BillingComponent } from './billing.component';
 
 class MockLoader implements TranslateLoader {
@@ -20,6 +22,20 @@ class MockLoader implements TranslateLoader {
         inv_status_overdue: 'Overdue',
         inv_status_void: 'Void',
         inv_status_written_off: 'Written Off',
+      },
+      billing_page: {
+        bank_details_title: 'Bank details',
+        bank_details_desc: 'Provide bank details for invoice payouts.',
+        bank_account_holder: 'Account holder name',
+        bank_name: 'Bank name',
+        bank_iban: 'IBAN',
+        bank_account_number: 'Account number',
+        bank_swift: 'SWIFT / BIC code (optional)',
+        bank_email: 'Bank email (optional)',
+        bank_email_hint: 'We will send invoices to this address.',
+        bank_save_btn: 'Save bank details',
+        bank_save_success: 'Bank details saved',
+        bank_iban_invalid: 'IBAN must be 15-34 alphanumeric characters',
       },
     });
   }
@@ -49,10 +65,20 @@ const mockInvoices = [
   },
 ];
 
-function buildFixture() {
+function buildFixture(options?: { role?: 'owner' | 'manager' | null; bankDetails?: any }) {
   const mockService = {
     getCurrentPlan: jasmine.createSpy('getCurrentPlan').and.returnValue(of(mockPlan)),
     getInvoices: jasmine.createSpy('getInvoices').and.returnValue(of(mockInvoices)),
+  };
+
+  const mockSettingsService = {
+    getBankDetails: jasmine.createSpy('getBankDetails').and.returnValue(of(options?.bankDetails ?? null)),
+    updateBankDetails: jasmine.createSpy('updateBankDetails').and.callFake((body: any) => of(body)),
+  };
+
+  const role = options?.role === undefined ? 'owner' : options.role;
+  const mockAuth = {
+    currentUser: jasmine.createSpy('currentUser').and.returnValue(role ? { role } : null),
   };
 
   TestBed.configureTestingModule({
@@ -60,10 +86,14 @@ function buildFixture() {
       BillingComponent,
       TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: MockLoader } }),
     ],
-    providers: [{ provide: BillingService, useValue: mockService }],
+    providers: [
+      { provide: BillingService, useValue: mockService },
+      { provide: SettingsService, useValue: mockSettingsService },
+      { provide: DashboardAuthService, useValue: mockAuth },
+    ],
   });
 
-  return { fixture: TestBed.createComponent(BillingComponent), mockService };
+  return { fixture: TestBed.createComponent(BillingComponent), mockService, mockSettingsService, mockAuth };
 }
 
 describe('BillingComponent', () => {
@@ -178,4 +208,123 @@ describe('BillingComponent', () => {
     tick();
     expect(mockService.getCurrentPlan.calls.count()).toBeGreaterThan(calls);
   }));
+
+  // ── Bank Details Section ────────────────────────────────────────────────────
+
+  it('renders bank details section for owner role', fakeAsync(() => {
+    const { fixture } = buildFixture({ role: 'owner' });
+    const translate = TestBed.inject(TranslateService);
+    translate.use('en');
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isOwner()).toBeTrue();
+    const html = (fixture.nativeElement as HTMLElement).innerHTML;
+    expect(html).toContain('Bank details');
+  }));
+
+  it('does not render bank details section for non-owner', fakeAsync(() => {
+    const { fixture } = buildFixture({ role: 'manager' });
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isOwner()).toBeFalse();
+    const html = (fixture.nativeElement as HTMLElement).innerHTML;
+    expect(html).not.toContain('db-bill__bank-card');
+  }));
+
+  it('GET bank-details fires for owner on init', fakeAsync(() => {
+    const { fixture, mockSettingsService } = buildFixture({ role: 'owner' });
+    fixture.detectChanges();
+    tick();
+    expect(mockSettingsService.getBankDetails).toHaveBeenCalled();
+  }));
+
+  it('GET bank-details does NOT fire for non-owner', fakeAsync(() => {
+    const { fixture, mockSettingsService } = buildFixture({ role: 'staff' as any });
+    fixture.detectChanges();
+    tick();
+    expect(mockSettingsService.getBankDetails).not.toHaveBeenCalled();
+  }));
+
+  it('prefills bank fields when GET returns data', fakeAsync(() => {
+    const bank = {
+      accountHolderName: 'Acme Trading WLL',
+      bankName: 'NBK',
+      iban: 'KW81CBKU0000000000000123456',
+      accountNumber: '1234567890',
+      swiftBic: 'NBOKKWKW',
+      bankEmail: 'finance@acme.example',
+    };
+    const { fixture } = buildFixture({ role: 'owner', bankDetails: bank });
+    fixture.detectChanges();
+    tick();
+    expect(fixture.componentInstance.bankAccountHolderName).toBe('Acme Trading WLL');
+    expect(fixture.componentInstance.bankName).toBe('NBK');
+    expect(fixture.componentInstance.bankIban()).toBe('KW81CBKU0000000000000123456');
+    expect(fixture.componentInstance.bankAccountNumber).toBe('1234567890');
+    expect(fixture.componentInstance.bankSwiftBic).toBe('NBOKKWKW');
+    expect(fixture.componentInstance.bankEmail).toBe('finance@acme.example');
+  }));
+
+  it('saveBankDetails calls PUT with normalized payload', fakeAsync(() => {
+    const { fixture, mockSettingsService } = buildFixture({ role: 'owner' });
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.bankAccountHolderName = 'Holder';
+    fixture.componentInstance.bankName = 'Bank';
+    fixture.componentInstance.bankIban.set('  kw81 cbku 0000 0000 0000 0123 456  ');
+    fixture.componentInstance.bankAccountNumber = '99999';
+    fixture.componentInstance.bankSwiftBic = '  nbokkwkw ';
+    fixture.componentInstance.bankEmail = '  test@example.com ';
+
+    fixture.componentInstance.saveBankDetails();
+    tick();
+    expect(mockSettingsService.updateBankDetails).toHaveBeenCalled();
+    const payload = mockSettingsService.updateBankDetails.calls.mostRecent().args[0];
+    expect(payload.iban).toBe('KW81CBKU0000000000000123456');
+    expect(payload.swiftBic).toBe('nbokkwkw');
+    expect(payload.bankEmail).toBe('test@example.com');
+    expect(payload.accountHolderName).toBe('Holder');
+    tick(3001);
+  }));
+
+  it('shows server error message on 400', fakeAsync(() => {
+    const { fixture, mockSettingsService } = buildFixture({ role: 'owner' });
+    mockSettingsService.updateBankDetails.and.returnValue(
+      throwError(() => ({ status: 400, error: { message: 'Iban must be 15-34 alphanumeric characters.' } })),
+    );
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.bankAccountHolderName = 'Holder';
+    fixture.componentInstance.bankName = 'Bank';
+    fixture.componentInstance.bankIban.set('SHORT');
+    fixture.componentInstance.bankAccountNumber = '1';
+    fixture.componentInstance.saveBankDetails();
+    tick();
+    expect(fixture.componentInstance.bankError()).toBe('Iban must be 15-34 alphanumeric characters.');
+    expect(fixture.componentInstance.bankSaving()).toBeFalse();
+  }));
+
+  it('sets bankSuccess true after successful save', fakeAsync(() => {
+    const { fixture } = buildFixture({ role: 'owner' });
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.bankAccountHolderName = 'Holder';
+    fixture.componentInstance.bankName = 'Bank';
+    fixture.componentInstance.bankIban.set('KW81CBKU0000000000000123456');
+    fixture.componentInstance.bankAccountNumber = '9999';
+    fixture.componentInstance.saveBankDetails();
+    tick();
+    expect(fixture.componentInstance.bankSuccess()).toBeTrue();
+    tick(3001);
+    expect(fixture.componentInstance.bankSuccess()).toBeFalse();
+  }));
+
+  it('normalizeIban strips spaces and uppercases', () => {
+    const { fixture } = buildFixture({ role: 'owner' });
+    fixture.componentInstance.bankIban.set('  kw81 cbku 1234  ');
+    fixture.componentInstance.normalizeIban();
+    expect(fixture.componentInstance.bankIban()).toBe('KW81CBKU1234');
+  });
 });

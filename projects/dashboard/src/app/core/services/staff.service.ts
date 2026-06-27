@@ -3,7 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { API_BASE_URL } from '@shared/api';
-import { StaffMember, InviteStaffRequest, UpdateStaffStatusRequest } from '../models/staff.model';
+import { StaffMember, InviteStaffRequest, UpdateStaffRolePayload, UpdateStaffStatusRequest } from '../models/staff.model';
+
+export interface BranchOption {
+  id: string;
+  nameEn: string;
+  nameAr: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class StaffService {
@@ -13,6 +19,13 @@ export class StaffService {
   getStaff(): Observable<StaffMember[]> {
     return this.http.get<StaffMember[]>(
       `${this.baseUrl}/tenant-admin/staff`,
+      { withCredentials: true },
+    );
+  }
+
+  getBranches(): Observable<BranchOption[]> {
+    return this.http.get<BranchOption[]>(
+      `${this.baseUrl}/branches`,
       { withCredentials: true },
     );
   }
@@ -29,6 +42,14 @@ export class StaffService {
     return this.http.put<StaffMember>(
       `${this.baseUrl}/tenant-admin/staff/${userId}/role`,
       { roleKey },
+      { withCredentials: true },
+    );
+  }
+
+  patchRole(userId: string, payload: UpdateStaffRolePayload): Observable<StaffMember> {
+    return this.http.patch<StaffMember>(
+      `${this.baseUrl}/tenant-admin/staff/${userId}/role`,
+      payload,
       { withCredentials: true },
     );
   }

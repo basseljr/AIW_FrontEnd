@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { forkJoin, Observable, of, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 
 import { API_BASE_URL } from '@shared/api';
 import {
@@ -18,6 +18,9 @@ import {
   PaymentGatewayConfig,
   PaymentGatewayConfigInput,
   PaymentConfigTestResult,
+  DangerZoneStatus,
+  BankDetails,
+  IntegrationSettings,
 } from '../models/settings.model';
 
 @Injectable({ providedIn: 'root' })
@@ -201,6 +204,98 @@ export class SettingsService {
   deletePaymentConfig(id: string): Observable<void> {
     return this.http.delete<void>(
       `${this.baseUrl}/tenant-admin/settings/payment-configs/${id}`,
+      { withCredentials: true },
+    );
+  }
+
+  // ── Danger Zone (M44) ────────────────────────────────────────────────────────
+
+  getDangerZoneStatus(): Observable<DangerZoneStatus> {
+    return forkJoin({
+      suspend: this.http.get<{ suspended: boolean }>(
+        `${this.baseUrl}/tenant-admin/settings/suspend`,
+        { withCredentials: true },
+      ),
+      deletion: this.http.get<{ requestedAt: string | null; scheduledAt: string | null }>(
+        `${this.baseUrl}/tenant-admin/settings/deletion-status`,
+        { withCredentials: true },
+      ),
+    }).pipe(
+      map((res) => ({
+        isStorefrontSuspended: res.suspend?.suspended ?? false,
+        deletionRequestedAt: res.deletion?.requestedAt ?? null,
+        deletionScheduledAt: res.deletion?.scheduledAt ?? null,
+      })),
+    );
+  }
+
+  exportData(): Observable<Blob> {
+    return this.http.post(
+      `${this.baseUrl}/tenant-admin/settings/export-data`,
+      null,
+      { withCredentials: true, responseType: 'blob' },
+    );
+  }
+
+  setSuspended(suspended: boolean): Observable<{ suspended: boolean }> {
+    return this.http.put<{ suspended: boolean }>(
+      `${this.baseUrl}/tenant-admin/settings/suspend`,
+      { suspended },
+      { withCredentials: true },
+    );
+  }
+
+  requestAccountDeletion(): Observable<DangerZoneStatus> {
+    return this.http.post<{ requestedAt: string | null; scheduledAt: string | null }>(
+      `${this.baseUrl}/tenant-admin/settings/delete-account`,
+      null,
+      { withCredentials: true },
+    ).pipe(
+      map((res) => ({
+        isStorefrontSuspended: false,
+        deletionRequestedAt: res?.requestedAt ?? null,
+        deletionScheduledAt: res?.scheduledAt ?? null,
+      })),
+    );
+  }
+
+  // ── Bank Details ────────────────────────────────────────────────────────────
+
+  getBankDetails(): Observable<BankDetails | null> {
+    return this.http.get<BankDetails>(
+      `${this.baseUrl}/tenant-admin/settings/bank-details`,
+      { withCredentials: true },
+    ).pipe(
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 404) {
+          return of(null);
+        }
+        return throwError(() => err);
+      }),
+    );
+  }
+
+  updateBankDetails(body: BankDetails): Observable<BankDetails> {
+    return this.http.put<BankDetails>(
+      `${this.baseUrl}/tenant-admin/settings/bank-details`,
+      body,
+      { withCredentials: true },
+    );
+  }
+
+  // ── Integrations ────────────────────────────────────────────────────────────
+
+  getIntegrations(): Observable<IntegrationSettings> {
+    return this.http.get<IntegrationSettings>(
+      `${this.baseUrl}/tenant-admin/settings/integrations`,
+      { withCredentials: true },
+    );
+  }
+
+  updateIntegrations(body: IntegrationSettings): Observable<IntegrationSettings> {
+    return this.http.put<IntegrationSettings>(
+      `${this.baseUrl}/tenant-admin/settings/integrations`,
+      body,
       { withCredentials: true },
     );
   }

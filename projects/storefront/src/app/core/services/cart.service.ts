@@ -1,11 +1,18 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { catchError, of } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 
 import { API_BASE_URL } from '@shared/api';
 import { CartItem, SelectedModifier } from '../models/catalog.model';
 import { ApiCartResponse, ApiCartItemResponse } from '../models/checkout.model';
+
+export interface ApplyCouponResult {
+  success: boolean;
+  discount: number;
+  couponCode: string | null;
+  message: string | null;
+}
 
 function sameItem(
   a: CartItem,
@@ -50,16 +57,20 @@ export class CartService {
   private readonly _items = signal<CartItem[]>([]);
   private readonly _loading = signal(false);
   private readonly _cartId = signal<string | null>(null);
+  private readonly _couponCode = signal<string | null>(null);
+  private readonly _couponDiscount = signal<number>(0);
 
   readonly items = this._items.asReadonly();
   readonly loading = this._loading.asReadonly();
   readonly cartId = this._cartId.asReadonly();
+  readonly couponCode = this._couponCode.asReadonly();
+  readonly couponDiscount = this._couponDiscount.asReadonly();
 
   readonly count = computed(() =>
     this._items().reduce((s, i) => s + i.quantity, 0),
   );
 
-  readonly total = computed(() =>
+  readonly subtotal = computed(() =>
     this._items().reduce((s, i) => {
       const modTotal = (i.selectedModifiers ?? []).reduce(
         (m, mod) => m + mod.price,
@@ -67,6 +78,12 @@ export class CartService {
       );
       return s + (i.price + modTotal) * i.quantity;
     }, 0),
+  );
+
+  readonly total = this.subtotal;
+
+  readonly totalAfterDiscount = computed(() =>
+    Math.max(0, this.subtotal() - this._couponDiscount()),
   );
 
   constructor() {
@@ -81,6 +98,13 @@ export class CartService {
     }
     if (res?.cartId) {
       this._cartId.set(res.cartId);
+    }
+    const apiAny = res as (ApiCartResponse & { couponCode?: string | null }) | null;
+    if (apiAny?.couponCode !== undefined) {
+      this._couponCode.set(apiAny.couponCode || null);
+    }
+    if (typeof res?.discount === 'number') {
+      this._couponDiscount.set(res.discount);
     }
   }
 
@@ -187,11 +211,53 @@ export class CartService {
 
   clear(): void {
     this._items.set([]);
+    this._couponCode.set(null);
+    this._couponDiscount.set(0);
     if (isPlatformBrowser(this.platformId)) {
       this.http
         .delete<void>(`${this.baseUrl}/storefront/cart`, { withCredentials: true })
         .pipe(catchError(() => of(null)))
         .subscribe();
     }
+  }
+
+  applyCoupon(couponCode: string): Observable<ApplyCouponResult> {
+    const code = (couponCode ?? '').trim();
+    if (!code) {
+      return of({ success: false, discount: 0, couponCode: null, message: 'cart.coupon_invalid' });
+    }
+
+    return this.http
+      .post<{ cart: ApiCartResponse; couponCode: string; discountAmount: number }>(
+        `${this.baseUrl}/storefront/checkout/apply-coupon`,
+        { cartId: this._cartId(), couponCode: code },
+        { withCredentials: true },
+      )
+      .pipe(
+        tap((res) => {
+          this._couponCode.set(res.couponCode);
+          this._couponDiscount.set(res.discountAmount);
+          if (res.cart) {
+            this.applyApiResponse(res.cart);
+            this._couponCode.set(res.couponCode);
+            this._couponDiscount.set(res.discountAmount);
+          }
+        }),
+        map((res) => ({
+          success: true,
+          discount: res.discountAmount,
+          couponCode: res.couponCode,
+          message: null,
+        })),
+        catchError((err: HttpErrorResponse) => {
+          const message = (err?.error?.message as string | undefined) ?? 'cart.coupon_invalid';
+          return of<ApplyCouponResult>({ success: false, discount: 0, couponCode: null, message });
+        }),
+      );
+  }
+
+  removeCoupon(): void {
+    this._couponCode.set(null);
+    this._couponDiscount.set(0);
   }
 }

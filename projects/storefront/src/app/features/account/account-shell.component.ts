@@ -105,6 +105,22 @@ import { TenantConfigService } from '../../core/services/tenant-config.service';
                 {{ 'account.loyalty_section' | translate }}
               </a>
             </li>
+            @if (isService()) {
+              <li>
+                <a
+                  class="acct-shell__nav-link"
+                  [routerLink]="['/', activeLang(), 'account', 'bookings']"
+                  routerLinkActive="acct-shell__nav-link--active"
+                >
+                  <svg class="acct-shell__nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2"/>
+                    <path d="M16 2v4M8 2v4M3 10h18"/>
+                    <path d="M8 14h.01M12 14h.01M16 14h.01"/>
+                  </svg>
+                  {{ 'account.bookings_section' | translate }}
+                </a>
+              </li>
+            }
             @if (isRetail()) {
               <li>
                 <a
@@ -174,6 +190,11 @@ import { TenantConfigService } from '../../core/services/tenant-config.service';
         <a class="acct-shell__tab" [routerLink]="['/', activeLang(), 'account', 'loyalty']" routerLinkActive="acct-shell__tab--active">
           {{ 'account.loyalty_section' | translate }}
         </a>
+        @if (isService()) {
+          <a class="acct-shell__tab" [routerLink]="['/', activeLang(), 'account', 'bookings']" routerLinkActive="acct-shell__tab--active">
+            {{ 'account.bookings_section' | translate }}
+          </a>
+        }
         @if (isRetail()) {
           <a class="acct-shell__tab" [routerLink]="['/', activeLang(), 'account', 'returns']" routerLinkActive="acct-shell__tab--active">
             {{ 'account.returns_nav' | translate }}
@@ -419,6 +440,10 @@ export class AccountShellComponent implements OnInit, OnDestroy {
 
   readonly isRetail = computed(
     () => this.tenantConfig.config()?.businessType === 'retail',
+  );
+
+  readonly isService = computed(
+    () => this.tenantConfig.config()?.businessType === 'service',
   );
 
   ngOnInit(): void {

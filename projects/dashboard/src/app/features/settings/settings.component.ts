@@ -9,6 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { SettingsService } from '../../core/services/settings.service';
+import { DashboardAuthService } from '../../core/services/dashboard-auth.service';
 import {
   GeneralSettings,
   BusinessHour,
@@ -24,9 +25,11 @@ import {
   PaymentGatewayConfig,
   PaymentGatewayConfigInput,
   PaymentConfigTestResult,
+  DangerZoneStatus,
+  IntegrationSettings,
 } from '../../core/models/settings.model';
 
-type SettingsTab = 'general' | 'branding' | 'delivery' | 'social' | 'seo' | 'payments' | 'orders' | 'notifications' | 'tax' | 'staff-access';
+type SettingsTab = 'general' | 'branding' | 'delivery' | 'social' | 'seo' | 'integrations' | 'payments' | 'orders' | 'notifications' | 'tax' | 'staff-access' | 'danger-zone';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function dayIndex(name: string): number {
@@ -415,6 +418,71 @@ function defaultBusinessHours(): BusinessHour[] {
             </div>
 
             <button class="db-set__save-btn" type="button" [disabled]="saving()" (click)="saveSeo()">
+              @if (saving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
+              {{ 'settings_page.save_btn' | translate }}
+            </button>
+          }
+        </div>
+      }
+
+      <!-- Integrations tab -->
+      @if (activeTab() === 'integrations') {
+        <div class="db-set__panel">
+          @if (integrationsLoading()) {
+            <div class="db-set__loading-msg">{{ 'common.loading' | translate }}</div>
+          } @else {
+            <div class="db-set__section-title">{{ 'settings_page.integrations_section_title' | translate }}</div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="int-ga">{{ 'settings_page.integrations_google_analytics' | translate }}</label>
+              <input id="int-ga" class="db-set__input db-set__input--narrow" type="text" maxlength="64"
+                [ngModel]="integrationsGoogleAnalytics ?? ''"
+                (ngModelChange)="integrationsGoogleAnalytics = $event || null"
+                placeholder="G-XXXXXXXXXX" />
+              <span class="db-set__hint">{{ 'settings_page.integrations_google_analytics_hint' | translate }}</span>
+            </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="int-fb">{{ 'settings_page.integrations_facebook_pixel' | translate }}</label>
+              <input id="int-fb" class="db-set__input db-set__input--narrow" type="text" maxlength="64"
+                [ngModel]="integrationsFacebookPixel ?? ''"
+                (ngModelChange)="integrationsFacebookPixel = $event || null" />
+            </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="int-wa">{{ 'settings_page.integrations_whatsapp' | translate }}</label>
+              <input id="int-wa" class="db-set__input db-set__input--narrow" type="text" maxlength="32"
+                [ngModel]="integrationsWhatsApp ?? ''"
+                (ngModelChange)="integrationsWhatsApp = $event || null"
+                placeholder="+96599887766" />
+              <span class="db-set__hint">{{ 'settings_page.integrations_whatsapp_hint' | translate }}</span>
+            </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="int-domain">{{ 'settings_page.integrations_custom_domain' | translate }}</label>
+              <input id="int-domain" class="db-set__input" type="text" maxlength="253"
+                [ngModel]="integrationsCustomDomain ?? ''"
+                (ngModelChange)="integrationsCustomDomain = $event || null"
+                placeholder="shop.example.com" />
+              <div class="db-set__dns-card" role="note">
+                <div class="db-set__dns-title">{{ 'settings_page.integrations_custom_domain_hint' | translate }}</div>
+                <div class="db-set__dns-body">{{ 'settings_page.integrations_custom_domain_dns' | translate }}</div>
+              </div>
+            </div>
+
+            <div class="db-set__field">
+              <label class="db-set__label" for="int-webhook">
+                {{ 'settings_page.integrations_webhook' | translate }}
+                <span class="db-set__phase2-badge">{{ 'settings_page.integrations_webhook_phase2' | translate }}</span>
+              </label>
+              <input id="int-webhook" class="db-set__input" type="url" maxlength="2048"
+                [ngModel]="integrationsWebhook ?? ''"
+                (ngModelChange)="integrationsWebhook = $event || null"
+                placeholder="https://example.com/webhook" />
+              <span class="db-set__hint">{{ 'settings_page.integrations_webhook_hint' | translate }}</span>
+            </div>
+
+            <button class="db-set__save-btn" type="button" [disabled]="saving()" (click)="saveIntegrations()">
               @if (saving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
               {{ 'settings_page.save_btn' | translate }}
             </button>
@@ -841,6 +909,104 @@ function defaultBusinessHours(): BusinessHour[] {
               @if (saving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
               {{ 'settings_page.save_btn' | translate }}
             </button>
+          }
+        </div>
+      }
+
+      <!-- Danger Zone tab -->
+      @if (activeTab() === 'danger-zone') {
+        <div class="db-set__panel db-set__panel--danger">
+          @if (dangerLoading()) {
+            <div class="db-set__loading-msg">{{ 'common.loading' | translate }}</div>
+          } @else {
+            <!-- Section 1: Export -->
+            <section class="db-set__danger-section">
+              <h3 class="db-set__danger-title">{{ 'settings_page.danger_section_export_title' | translate }}</h3>
+              <p class="db-set__danger-desc">{{ 'settings_page.danger_section_export_desc' | translate }}</p>
+              <button
+                class="db-set__danger-export-btn"
+                type="button"
+                [disabled]="exportLoading()"
+                (click)="exportData()"
+              >
+                @if (exportLoading()) {
+                  <span class="db-set__spinner" aria-hidden="true"></span>
+                  {{ 'settings_page.danger_export_in_progress' | translate }}
+                } @else {
+                  {{ 'settings_page.danger_export_btn' | translate }}
+                }
+              </button>
+            </section>
+
+            <!-- Section 2: Suspend -->
+            <section class="db-set__danger-section">
+              <h3 class="db-set__danger-title">{{ 'settings_page.danger_section_suspend_title' | translate }}</h3>
+              <p class="db-set__danger-desc">{{ 'settings_page.danger_section_suspend_desc' | translate }}</p>
+              <div class="db-set__toggle-row">
+                <label class="db-set__toggle-label" for="danger-suspend">{{ 'settings_page.danger_suspend_toggle' | translate }}</label>
+                <input
+                  id="danger-suspend"
+                  class="db-set__checkbox"
+                  type="checkbox"
+                  [disabled]="suspendSaving()"
+                  [checked]="isStorefrontSuspended()"
+                  (change)="toggleSuspend($any($event.target).checked)"
+                />
+              </div>
+            </section>
+
+            <!-- Section 3: Delete (owner only) -->
+            @if (currentUserRole() === 'owner') {
+              <section class="db-set__danger-section db-set__danger-section--critical">
+                <div class="db-set__danger-title-row">
+                  <h3 class="db-set__danger-title db-set__danger-title--critical">{{ 'settings_page.danger_section_delete_title' | translate }}</h3>
+                  <span class="db-set__owner-only-tag">{{ 'settings_page.danger_owner_only_note' | translate }}</span>
+                </div>
+                <p class="db-set__danger-desc">{{ 'settings_page.danger_section_delete_desc' | translate }}</p>
+
+                @if (deletionScheduledAt()) {
+                  <p class="db-set__danger-already-requested">
+                    {{ 'settings_page.danger_delete_already_requested' | translate: { date: deletionScheduledAt() } }}
+                  </p>
+                } @else if (!showDeleteConfirm()) {
+                  <button
+                    class="db-set__danger-delete-btn"
+                    type="button"
+                    (click)="openDeleteConfirm()"
+                  >
+                    {{ 'settings_page.danger_delete_btn' | translate }}
+                  </button>
+                } @else {
+                  <div class="db-set__danger-confirm-panel" role="alertdialog">
+                    <h4 class="db-set__danger-confirm-title">{{ 'settings_page.danger_delete_confirm_title' | translate }}</h4>
+                    <p class="db-set__danger-confirm-hint">{{ 'settings_page.danger_delete_confirm_hint' | translate }}</p>
+                    <input
+                      class="db-set__input db-set__danger-confirm-input"
+                      type="text"
+                      [(ngModel)]="deleteConfirmText"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                    <div class="db-set__danger-confirm-actions">
+                      <button
+                        class="db-set__btn-ghost"
+                        type="button"
+                        (click)="cancelDeleteConfirm()"
+                      >{{ 'common.cancel' | translate }}</button>
+                      <button
+                        class="db-set__danger-delete-btn"
+                        type="button"
+                        [disabled]="deleteConfirmText !== 'DELETE' || deleteSaving()"
+                        (click)="confirmDelete()"
+                      >
+                        @if (deleteSaving()) { <span class="db-set__spinner" aria-hidden="true"></span> }
+                        {{ 'settings_page.danger_delete_confirm_btn' | translate }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              </section>
+            }
           }
         </div>
       }
@@ -1526,10 +1692,207 @@ function defaultBusinessHours(): BusinessHour[] {
       font-weight: 500;
       color: var(--error);
     }
+
+    /* ── Integrations tab ─────────────────────────────────────────────── */
+
+    .db-set__hint {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-block-start: 0.375rem;
+    }
+
+    .db-set__dns-card {
+      margin-block-start: 0.625rem;
+      padding: 0.875rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      background: var(--surface-alt);
+    }
+    .db-set__dns-title {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-block-end: 0.375rem;
+    }
+    .db-set__dns-body {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .db-set__phase2-badge {
+      display: inline-block;
+      margin-inline-start: 0.5rem;
+      padding: 0.125rem 0.5rem;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+
+    /* ── Danger Zone ─────────────────────────────────────────────────── */
+
+    .db-set__panel--danger {
+      border-color: color-mix(in srgb, var(--error) 25%, var(--border));
+    }
+
+    .db-set__danger-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding-block: 1rem;
+      border-block-end: 1px solid var(--border);
+    }
+    .db-set__danger-section:last-child { border-block-end: none; padding-block-end: 0.25rem; }
+    .db-set__danger-section:first-child { padding-block-start: 0.25rem; }
+
+    .db-set__danger-section--critical {
+      padding-block-start: 1.25rem;
+      margin-block-start: 0.25rem;
+      background: color-mix(in srgb, var(--error) 4%, transparent);
+      border-radius: var(--radius-control);
+      padding-inline: 1rem;
+      border: 1px solid color-mix(in srgb, var(--error) 18%, transparent);
+    }
+
+    .db-set__danger-title {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .db-set__danger-title--critical { color: var(--error); }
+
+    .db-set__danger-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .db-set__owner-only-tag {
+      display: inline-flex;
+      align-items: center;
+      padding-block: 0.125rem;
+      padding-inline: 0.5rem;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+      border-radius: 100px;
+    }
+
+    .db-set__danger-desc {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    .db-set__danger-export-btn {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.5rem;
+      padding-inline: 1rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease;
+      margin-block-start: 0.25rem;
+    }
+    .db-set__danger-export-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .db-set__danger-export-btn:hover:not(:disabled) {
+      background: var(--surface);
+      border-color: var(--accent);
+    }
+
+    .db-set__danger-delete-btn {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.5rem;
+      padding-inline: 1rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: var(--error);
+      color: var(--on-accent, #fff);
+      border: 1px solid var(--error);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: opacity var(--motion-fast) ease;
+      margin-block-start: 0.25rem;
+    }
+    .db-set__danger-delete-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .db-set__danger-delete-btn:hover:not(:disabled) { opacity: 0.9; }
+
+    .db-set__danger-already-requested {
+      font-size: 0.8125rem;
+      color: var(--error);
+      font-weight: 500;
+      margin: 0;
+      padding: 0.625rem 0.75rem;
+      background: color-mix(in srgb, var(--error) 10%, transparent);
+      border-radius: var(--radius-control);
+      margin-block-start: 0.5rem;
+    }
+
+    .db-set__danger-confirm-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
+      border-radius: var(--radius-control);
+      margin-block-start: 0.5rem;
+    }
+
+    .db-set__danger-confirm-title {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--error);
+      margin: 0;
+    }
+
+    .db-set__danger-confirm-hint {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .db-set__danger-confirm-input {
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+
+    .db-set__danger-confirm-actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: flex-end;
+      margin-block-start: 0.25rem;
+    }
   `],
 })
 export class SettingsComponent implements OnInit {
   private readonly settingsService = inject(SettingsService);
+  private readonly authService = inject(DashboardAuthService);
 
   readonly activeTab = signal<SettingsTab>('general');
   readonly saving = signal(false);
@@ -1545,6 +1908,20 @@ export class SettingsComponent implements OnInit {
   readonly taxLoading = signal(false);
   readonly paymentsLoading = signal(false);
   readonly staffAccessLoading = signal(false);
+  readonly integrationsLoading = signal(false);
+  private integrationsLoaded = false;
+
+  // Danger Zone signals
+  readonly dangerLoading = signal(false);
+  readonly exportLoading = signal(false);
+  readonly suspendSaving = signal(false);
+  readonly isStorefrontSuspended = signal(false);
+  readonly deletionRequestedAt = signal<string | null>(null);
+  readonly deletionScheduledAt = signal<string | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deleteSaving = signal(false);
+  readonly currentUserRole = signal<string | null>(null);
+  deleteConfirmText = '';
 
   // Gateway config signals
   readonly paymentConfigs = signal<PaymentGatewayConfig[]>([]);
@@ -1610,6 +1987,13 @@ export class SettingsComponent implements OnInit {
   seoFacebookPixelId: string | null = null;
   seoCanonicalUrl: string | null = null;
 
+  // Integrations
+  integrationsGoogleAnalytics: string | null = null;
+  integrationsFacebookPixel: string | null = null;
+  integrationsWhatsApp: string | null = null;
+  integrationsCustomDomain: string | null = null;
+  integrationsWebhook: string | null = null;
+
   // Orders
   ordersAutoConfirm = false;
   ordersAllowDelivery = true;
@@ -1666,14 +2050,17 @@ export class SettingsComponent implements OnInit {
     { id: 'delivery',     labelKey: 'settings_page.tab_delivery' },
     { id: 'social',       labelKey: 'settings_page.tab_social' },
     { id: 'seo',          labelKey: 'settings_page.tab_seo' },
+    { id: 'integrations', labelKey: 'settings_page.tab_integrations' },
     { id: 'payments',     labelKey: 'settings_page.tab_payments' },
     { id: 'orders',       labelKey: 'settings_page.tab_orders' },
     { id: 'notifications', labelKey: 'settings_page.tab_notifications' },
     { id: 'tax',          labelKey: 'settings_page.tab_tax' },
     { id: 'staff-access', labelKey: 'settings_page.tab_staff_access' },
+    { id: 'danger-zone',  labelKey: 'settings_page.tab_danger_zone' },
   ];
 
   ngOnInit(): void {
+    this.currentUserRole.set(this.authService.currentUser()?.role ?? null);
     this.loadGeneral();
     this.loadBranding();
     this.loadDelivery();
@@ -1685,12 +2072,16 @@ export class SettingsComponent implements OnInit {
     this.loadPayments();
     this.loadStaffAccess();
     this.loadPaymentConfigs();
+    this.loadDangerZone();
   }
 
   switchTab(tab: SettingsTab): void {
     this.activeTab.set(tab);
     this.successMsg.set(false);
     this.saveError.set(null);
+    if (tab === 'integrations' && !this.integrationsLoaded) {
+      this.loadIntegrations();
+    }
   }
 
   // ── Load methods ────────────────────────────────────────────────────────────
@@ -1926,6 +2317,32 @@ export class SettingsComponent implements OnInit {
     }));
   }
 
+  loadIntegrations(): void {
+    this.integrationsLoading.set(true);
+    this.settingsService.getIntegrations().subscribe({
+      next: (data) => {
+        this.integrationsGoogleAnalytics = data.googleAnalyticsId ?? null;
+        this.integrationsFacebookPixel = data.facebookPixelId ?? null;
+        this.integrationsWhatsApp = data.whatsappBusinessNumber ?? null;
+        this.integrationsCustomDomain = data.customDomain ?? null;
+        this.integrationsWebhook = data.webhookUrl ?? null;
+        this.integrationsLoaded = true;
+        this.integrationsLoading.set(false);
+      },
+      error: () => this.integrationsLoading.set(false),
+    });
+  }
+
+  saveIntegrations(): void {
+    this.handleSave(this.settingsService.updateIntegrations({
+      googleAnalyticsId: this.integrationsGoogleAnalytics || null,
+      facebookPixelId: this.integrationsFacebookPixel || null,
+      whatsappBusinessNumber: this.integrationsWhatsApp || null,
+      customDomain: this.integrationsCustomDomain || null,
+      webhookUrl: this.integrationsWebhook || null,
+    }));
+  }
+
   loadPayments(): void {
     this.paymentsLoading.set(true);
     this.settingsService.getPaymentMethods().subscribe({
@@ -2113,5 +2530,107 @@ export class SettingsComponent implements OnInit {
 
   removeDistanceTier(index: number): void {
     this.deliveryDistanceTiers = this.deliveryDistanceTiers.filter((_, i) => i !== index);
+  }
+
+  // ── Danger Zone methods ─────────────────────────────────────────────────────
+
+  loadDangerZone(): void {
+    this.dangerLoading.set(true);
+    this.settingsService.getDangerZoneStatus().subscribe({
+      next: (data) => {
+        this.isStorefrontSuspended.set(!!data.isStorefrontSuspended);
+        this.deletionRequestedAt.set(data.deletionRequestedAt);
+        this.deletionScheduledAt.set(data.deletionScheduledAt);
+        this.dangerLoading.set(false);
+      },
+      error: () => this.dangerLoading.set(false),
+    });
+  }
+
+  exportData(): void {
+    if (this.exportLoading()) { return; }
+    this.exportLoading.set(true);
+    this.saveError.set(null);
+    this.settingsService.exportData().subscribe({
+      next: (blob: Blob) => {
+        const url = URL.createObjectURL(blob);
+        const tenantId = this.authService.currentUser()?.tenantId ?? 'tenant';
+        const ts = this.formatExportTimestamp(new Date());
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `tenant-export-${tenantId}-${ts}.json`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        URL.revokeObjectURL(url);
+        this.exportLoading.set(false);
+      },
+      error: () => {
+        this.saveError.set('settings_page.save_error');
+        this.exportLoading.set(false);
+      },
+    });
+  }
+
+  toggleSuspend(nextValue: boolean): void {
+    this.suspendSaving.set(true);
+    this.saveError.set(null);
+    this.settingsService.setSuspended(nextValue).subscribe({
+      next: (res) => {
+        this.isStorefrontSuspended.set(!!res?.suspended);
+        this.suspendSaving.set(false);
+        this.successMsg.set(true);
+        setTimeout(() => this.successMsg.set(false), 3000);
+      },
+      error: (err: any) => {
+        const msg = err?.message || 'Failed to save settings.';
+        this.saveError.set(msg);
+        this.suspendSaving.set(false);
+      },
+    });
+  }
+
+  openDeleteConfirm(): void {
+    this.deleteConfirmText = '';
+    this.showDeleteConfirm.set(true);
+    this.saveError.set(null);
+  }
+
+  cancelDeleteConfirm(): void {
+    this.deleteConfirmText = '';
+    this.showDeleteConfirm.set(false);
+  }
+
+  confirmDelete(): void {
+    if (this.deleteConfirmText !== 'DELETE') { return; }
+    this.deleteSaving.set(true);
+    this.saveError.set(null);
+    this.settingsService.requestAccountDeletion().subscribe({
+      next: (status) => {
+        this.deletionRequestedAt.set(status.deletionRequestedAt);
+        this.deletionScheduledAt.set(status.deletionScheduledAt);
+        this.deleteSaving.set(false);
+        this.showDeleteConfirm.set(false);
+        this.successMsg.set(true);
+        setTimeout(() => this.successMsg.set(false), 3000);
+      },
+      error: (err: any) => {
+        const msg = err?.error?.message || err?.message || 'Failed to request deletion.';
+        this.saveError.set(msg);
+        this.deleteSaving.set(false);
+      },
+    });
+  }
+
+  private formatExportTimestamp(date: Date): string {
+    const pad = (n: number) => n < 10 ? `0${n}` : String(n);
+    return [
+      date.getUTCFullYear(),
+      pad(date.getUTCMonth() + 1),
+      pad(date.getUTCDate()),
+      pad(date.getUTCHours()),
+      pad(date.getUTCMinutes()),
+      pad(date.getUTCSeconds()),
+    ].join('');
   }
 }

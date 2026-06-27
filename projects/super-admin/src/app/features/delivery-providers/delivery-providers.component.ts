@@ -32,6 +32,21 @@ export class DeliveryProvidersComponent implements OnInit {
   }
 
   toggle(p: DeliveryProvider): void {
-    this.api.toggleDeliveryProvider(p.key, !p.isEnabled).subscribe(() => this.load());
+    const nextEnabled = !p.isEnabled;
+    this.providers.update((list) =>
+      list.map((row) => (row.key === p.key ? { ...row, isEnabled: nextEnabled } : row)),
+    );
+    this.api.toggleDeliveryProvider(p.key, nextEnabled).subscribe({
+      next: (updated) => {
+        this.providers.update((list) =>
+          list.map((row) => (row.key === p.key ? { ...row, ...updated } : row)),
+        );
+      },
+      error: () => {
+        this.providers.update((list) =>
+          list.map((row) => (row.key === p.key ? { ...row, isEnabled: !nextEnabled } : row)),
+        );
+      },
+    });
   }
 }

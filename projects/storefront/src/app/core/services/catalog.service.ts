@@ -103,7 +103,10 @@ export class CatalogService {
       this.transferState.remove(cacheKey);
       return of(cached);
     }
-    return this.rawGet<CatalogItemDetail>(`/storefront/catalog/items/${categoryId}/${itemId}`)
+    const path = categoryId
+      ? `/storefront/catalog/items/${categoryId}/${itemId}`
+      : `/storefront/catalog/items/${itemId}`;
+    return this.rawGet<CatalogItemDetail>(path)
       .pipe(
         tap((data) => {
           if (isPlatformServer(this.platformId)) {

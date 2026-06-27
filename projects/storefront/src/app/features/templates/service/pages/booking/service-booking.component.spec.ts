@@ -324,6 +324,39 @@ describe('ServiceBookingComponent', () => {
     );
   });
 
+  it('confirmBooking() does not double-append seconds when slot startTime already includes them', () => {
+    // Regression test: backend serializes TimeSpan slots as "HH:MM:SS" (e.g. "17:00:00").
+    // A naive includes(':') check would append ":00" again, producing "17:00:00:00" which
+    // TimeSpan.Parse treats as 17 days and overflows SQL Server's TIME column.
+    const { component, fixture, bookingServiceSpy } = createComponent();
+    fixture.detectChanges();
+
+    const pmSlotWithSeconds = {
+      startTime: '17:00:00',   // already has seconds — as the backend actually serializes
+      endTime: '18:00:00',
+      staffId: 'staff-1',
+      staffFullNameEn: 'Sara Al-Mansouri',
+      staffFullNameAr: 'سارة المنصوري',
+    };
+
+    component['_patchState']({
+      service: mockServiceDetail,
+      serviceId: 'svc-1',
+      branchId: 'branch-1',
+      selectedDate: '2026-06-10',
+      selectedSlot: pmSlotWithSeconds,
+      guestName: 'Test Guest',
+      guestEmail: 'test@example.com',
+      guestPhone: '+96512345678',
+    });
+
+    component.confirmBooking();
+
+    expect(bookingServiceSpy.createBooking).toHaveBeenCalledWith(
+      jasmine.objectContaining({ startTime: '17:00:00' }),  // must NOT be '17:00:00:00'
+    );
+  });
+
   it('confirmBooking() sets bookingSuccess on success', fakeAsync(() => {
     const { component, fixture } = createComponent();
     fixture.detectChanges();

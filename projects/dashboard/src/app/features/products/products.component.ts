@@ -12,6 +12,7 @@ import { ProductsService } from '../../core/services/products.service';
 import { CategoriesService } from '../../core/services/categories.service';
 import { InventoryService } from '../../core/services/inventory.service';
 import { Product, ProductRequest, Category, ProductVariant, VariantRequest } from '../../core/models/catalog.model';
+import { BulkUploadDialogComponent } from '../../shared/bulk-upload/bulk-upload-dialog.component';
 
 type FormTab = 'basic' | 'variants' | 'inventory';
 
@@ -44,16 +45,21 @@ function emptyForm(): ProductForm {
 @Component({
   selector: 'db-products',
   standalone: true,
-  imports: [FormsModule, TranslateModule],
+  imports: [FormsModule, TranslateModule, BulkUploadDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="db-prods">
       <!-- Header -->
       <header class="db-prods__header">
         <h1 class="db-prods__title">{{ 'products.title' | translate }}</h1>
-        <button class="db-prods__btn-primary" type="button" (click)="openAdd()">
-          + {{ 'products.add_product' | translate }}
-        </button>
+        <div class="db-prods__header-actions">
+          <button class="db-prods__btn-secondary" type="button" data-testid="db-prods-bulk-upload" (click)="openBulkUpload()">
+            {{ 'bulk_upload.btn_label' | translate }}
+          </button>
+          <button class="db-prods__btn-primary" type="button" (click)="openAdd()">
+            + {{ 'products.add_product' | translate }}
+          </button>
+        </div>
       </header>
 
       <!-- Toolbar -->
@@ -155,6 +161,11 @@ function emptyForm(): ProductForm {
           </tbody>
         </table>
       </div>
+
+      <!-- Bulk upload dialog -->
+      @if (showBulkUpload()) {
+        <db-bulk-upload-dialog entityType="product" (closed)="onBulkUploadClosed($event)"></db-bulk-upload-dialog>
+      }
 
       <!-- Form Drawer -->
       @if (showForm()) {
@@ -294,6 +305,12 @@ function emptyForm(): ProductForm {
       justify-content: space-between;
       gap: 1rem;
       margin-block-end: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .db-prods__header-actions {
+      display: flex;
+      gap: 0.5rem;
       flex-wrap: wrap;
     }
 
@@ -802,6 +819,7 @@ export class ProductsComponent implements OnInit {
   readonly error = signal(false);
   readonly saving = signal(false);
   readonly showForm = signal(false);
+  readonly showBulkUpload = signal(false);
   readonly activeTab = signal<FormTab>('basic');
   readonly variantRows = signal<VariantRow[]>([]);
   readonly existingVariants = signal<ProductVariant[]>([]);
@@ -884,6 +902,17 @@ export class ProductsComponent implements OnInit {
   confirmDelete(prod: Product): void {
     if (!confirm('Delete this product?')) return;
     this.productsSvc.delete(prod.id).subscribe({ next: () => this.load() });
+  }
+
+  openBulkUpload(): void {
+    this.showBulkUpload.set(true);
+  }
+
+  onBulkUploadClosed(result: { successCount: number } | null): void {
+    this.showBulkUpload.set(false);
+    if (result && result.successCount > 0) {
+      this.load();
+    }
   }
 
   loadVariants(): void {

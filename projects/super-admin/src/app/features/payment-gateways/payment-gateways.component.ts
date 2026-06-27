@@ -32,7 +32,22 @@ export class PaymentGatewaysComponent implements OnInit {
   }
 
   toggle(g: PaymentGatewayConfig): void {
-    this.api.togglePaymentGateway(g.key, !g.isEnabled).subscribe(() => this.load());
+    const nextEnabled = !g.isEnabled;
+    this.gateways.update((list) =>
+      list.map((row) => (row.key === g.key ? { ...row, isEnabled: nextEnabled } : row)),
+    );
+    this.api.togglePaymentGateway(g.key, nextEnabled).subscribe({
+      next: (updated) => {
+        this.gateways.update((list) =>
+          list.map((row) => (row.key === g.key ? { ...row, ...updated } : row)),
+        );
+      },
+      error: () => {
+        this.gateways.update((list) =>
+          list.map((row) => (row.key === g.key ? { ...row, isEnabled: !nextEnabled } : row)),
+        );
+      },
+    });
   }
 
   statusBadge(status: string): string {

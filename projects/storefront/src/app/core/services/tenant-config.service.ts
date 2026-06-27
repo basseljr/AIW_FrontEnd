@@ -34,10 +34,16 @@ export class TenantConfigService {
 
   private readonly _config = signal<TenantConfig | null>(null);
   private readonly _isNotFound = signal(false);
+  private _resolveReady!: () => void;
 
   readonly config = this._config.asReadonly();
   readonly isNotFound = this._isNotFound.asReadonly();
   readonly isReady = computed(() => this._config() !== null || this._isNotFound());
+  // Resolves when config is set (or not-found is confirmed).  Guards use this
+  // as a lightweight alternative to signal effects — safe in test environments.
+  readonly ready: Promise<void> = new Promise<void>(resolve => {
+    this._resolveReady = resolve;
+  });
 
   constructor(
     @Optional() @Inject(TENANT_CONFIG_TOKEN) serverConfig: TenantConfig | null,
@@ -46,6 +52,7 @@ export class TenantConfigService {
     // Not-found path: set flag so shell can render 404 component
     if (notFound) {
       this._isNotFound.set(true);
+      this._resolveReady();
       return;
     }
 
@@ -58,6 +65,7 @@ export class TenantConfigService {
       }
       this._config.set(serverConfig);
       this.injectThemeBrowser(serverConfig);
+      this._resolveReady();
       return;
     }
 
@@ -65,6 +73,7 @@ export class TenantConfigService {
     if (this.transferState.hasKey(NOT_FOUND_STATE_KEY)) {
       this.transferState.remove(NOT_FOUND_STATE_KEY);
       this._isNotFound.set(true);
+      this._resolveReady();
       return;
     }
 
@@ -74,6 +83,7 @@ export class TenantConfigService {
       if (stored) {
         this._config.set(stored);
         this.injectThemeBrowser(stored);
+        this._resolveReady();
         return;
       }
     }
@@ -92,6 +102,7 @@ export class TenantConfigService {
         tap((config) => {
           this._config.set(config);
           this.injectThemeBrowser(config);
+          this._resolveReady();
         }),
       );
   }

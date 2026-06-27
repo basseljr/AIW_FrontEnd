@@ -15,37 +15,51 @@
     @if (paymentHealth(); as ph) {
       <div class="sa-payment-health__cards">
         <div class="sa-stat-card">
+          <div class="sa-stat-card__icon sa-stat-card__icon--blue">💼</div>
+          <div>
+            <p class="sa-stat-card__value">KD {{ ph.subscriptionRevenue | number: '1.0-0' }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.metric.sub_revenue' | translate }}</p>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-card__icon sa-stat-card__icon--blue">🪙</div>
+          <div>
+            <p class="sa-stat-card__value">KD {{ ph.commissionRevenue | number: '1.0-0' }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.metric.comm_revenue' | translate }}</p>
+          </div>
+        </div>
+        <div class="sa-stat-card">
           <div class="sa-stat-card__icon sa-stat-card__icon--green">✅</div>
           <div>
-            <p class="sa-stat-card__value">{{ ph.tenantsWithLivePayment }}</p>
-            <p class="sa-stat-card__label">{{ 'billing.tenants_live_payment' | translate }}</p>
+            <p class="sa-stat-card__value">KD {{ ph.collected | number: '1.0-0' }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.metric.collected' | translate }}</p>
           </div>
         </div>
         <div class="sa-stat-card">
-          <div class="sa-stat-card__icon sa-stat-card__icon--amber">🧪</div>
+          <div class="sa-stat-card__icon sa-stat-card__icon--amber">⏳</div>
           <div>
-            <p class="sa-stat-card__value">{{ ph.tenantsOnSandbox }}</p>
-            <p class="sa-stat-card__label">{{ 'billing.tenants_on_sandbox' | translate }}</p>
+            <p class="sa-stat-card__value">KD {{ ph.outstanding | number: '1.0-0' }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.metric.outstanding' | translate }}</p>
           </div>
         </div>
         <div class="sa-stat-card">
-          <div class="sa-stat-card__icon sa-stat-card__icon--blue">💳</div>
+          <div class="sa-stat-card__icon sa-stat-card__icon--red">⚠</div>
           <div>
-            <p class="sa-stat-card__value">{{ ph.totalTransactionsThisMonth }}</p>
-            <p class="sa-stat-card__label">{{ 'billing.transactions_this_month' | translate }}</p>
+            <p class="sa-stat-card__value">KD {{ ph.overdue | number: '1.0-0' }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.metric.overdue' | translate }}</p>
           </div>
         </div>
         <div class="sa-stat-card">
-          <div class="sa-stat-card__icon sa-stat-card__icon--red">↩</div>
+          <div class="sa-stat-card__icon sa-stat-card__icon--blue">Σ</div>
           <div>
-            <p class="sa-stat-card__value">{{ ph.totalRefundsThisMonth }}</p>
-            <p class="sa-stat-card__label">{{ 'billing.refunds_this_month' | translate }}</p>
+            <p class="sa-stat-card__value">KD {{ ph.totalRevenue | number: '1.0-0' }}</p>
+            <p class="sa-stat-card__label">{{ 'billing.metric.total' | translate }}</p>
           </div>
         </div>
       </div>
     } @else {
       <div class="sa-payment-health__cards">
-        @for (_ of [1,2,3,4]; track $index) {
+        @for (_ of [1,2,3,4,5,6]; track $index) {
           <div class="sa-stat-card sa-stat-card--skeleton">
             <div class="sa-skel" style="block-size: 2.5rem; inline-size: 100%;"></div>
           </div>
@@ -199,10 +213,36 @@
     <div class="sa-modal sa-modal--wide" role="dialog">
       <h2>{{ 'billing.create_invoice' | translate }}</h2>
       <div class="sa-billing__form">
-        <label>
+        <label class="sa-billing__tenant-field">
           {{ 'billing.form.tenant_id' | translate }}
-          <input class="sa-input" type="text"
-            [ngModel]="newTenantId()" (ngModelChange)="newTenantId.set($event)" />
+          <input
+            class="sa-input"
+            type="text"
+            autocomplete="off"
+            [placeholder]="'billing.form.tenant_search_placeholder' | translate"
+            [ngModel]="tenantQuery()"
+            (ngModelChange)="onTenantQueryChange($event)"
+            (focus)="showTenantDropdown.set(true)" />
+          @if (showTenantDropdown() && filteredTenantOptions().length > 0) {
+            <div class="sa-billing__tenant-dropdown" role="listbox">
+              @for (t of filteredTenantOptions(); track t.id) {
+                <button
+                  type="button"
+                  class="sa-billing__tenant-option"
+                  role="option"
+                  [class.sa-billing__tenant-option--selected]="newTenantId() === t.id"
+                  (click)="selectTenantOption(t)">
+                  <span class="sa-billing__tenant-name">{{ t.businessNameEn }}</span>
+                  <span class="sa-billing__tenant-slug numeric-identifier">{{ t.slug }}</span>
+                </button>
+              }
+            </div>
+          }
+          @if (showTenantDropdown() && filteredTenantOptions().length === 0) {
+            <div class="sa-billing__tenant-dropdown">
+              <p class="sa-billing__tenant-empty">{{ 'billing.form.tenant_no_results' | translate }}</p>
+            </div>
+          }
         </label>
         <label>
           {{ 'billing.form.type' | translate }}
@@ -241,14 +281,33 @@
         </label>
         <p class="sa-billing__total">{{ 'billing.form.total' | translate }}: <strong>KD {{ invoiceTotal() | number: '1.0-3' }}</strong></p>
       </div>
+      @if (createInvoiceError(); as err) {
+        <p class="sa-billing__form-error">{{ err | translate }}</p>
+      }
       <div class="sa-billing__modal-actions">
-        <button class="sa-btn sa-btn--secondary" type="button" (click)="showCreate.set(false)">
+        <button class="sa-btn sa-btn--secondary" type="button" [disabled]="creatingInvoice()" (click)="showCreate.set(false)">
           {{ 'billing.cancel' | translate }}
         </button>
-        <button class="sa-btn sa-btn--primary" type="button" (click)="createInvoice()">
-          {{ 'billing.generate' | translate }}
+        <button class="sa-btn sa-btn--primary" type="button" [disabled]="creatingInvoice()" (click)="createInvoice()">
+          {{ (creatingInvoice() ? 'billing.generating' : 'billing.generate') | translate }}
         </button>
       </div>
+    </div>
+  }
+
+  @if (toast(); as t) {
+    <div
+      class="sa-toast"
+      [class.sa-toast--success]="t.kind === 'success'"
+      [class.sa-toast--danger]="t.kind === 'danger'"
+      role="status"
+      aria-live="polite"
+      (click)="dismissToast()">
+      <div class="sa-toast__icon">{{ t.kind === 'success' ? '✓' : '⚠' }}</div>
+      <div class="sa-toast__body">
+        <p class="sa-toast__message">{{ t.message | translate }}</p>
+      </div>
+      <button class="sa-toast__close" type="button" aria-label="Dismiss" (click)="dismissToast(); $event.stopPropagation()">×</button>
     </div>
   }
 </div>

@@ -181,4 +181,14 @@ describe('OrderConfirmationComponent', () => {
     expect(component.order()?.orderId).toBe('order-1');
     expect(component.loading()).toBeFalse();
   });
+
+  it('verifies payment when URL has ?paymentId= (MyFatoorah redirect param)', async () => {
+    await TestBed.resetTestingModule();
+    const verifySpy = jasmine.createSpy('verifyPayment').and.returnValue(
+      of({ success: true, status: 'Paid', transactionId: 'tx-1', amountPaid: 11.5, failureReason: null }),
+    );
+    await setup({ verifyPayment: verifySpy }, { paymentId: 'mf-payment-123' });
+    expect(verifySpy).toHaveBeenCalledWith('order-1', 'mf-payment-123');
+    expect(component.paymentStatus()).toBe('verified');
+  });
 });

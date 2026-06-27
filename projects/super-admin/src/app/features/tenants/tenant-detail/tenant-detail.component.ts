@@ -10,11 +10,13 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 
 import { SuperAdminApiService } from '../../../core/services/super-admin-api.service';
 import {
   FeatureFlag,
   InvoiceListItem,
+  InvoiceType,
   TenantCustomerSummary,
   TenantDetail,
   TenantDomainInfo,
@@ -53,6 +55,28 @@ export class TenantDetailComponent implements OnInit {
   readonly customers = signal<TenantCustomerSummary[]>([]);
   readonly domains = signal<TenantDomainInfo[]>([]);
   readonly paymentSummary = signal<TenantPaymentSummary | null>(null);
+  readonly paymentSummaryLoaded = signal(false);
+
+  readonly showInvoiceDialog = signal(false);
+  readonly invoiceType = signal<InvoiceType>('manual');
+  readonly invoiceDescription = signal('');
+  readonly invoiceAmount = signal('');
+  readonly invoiceDueDate = signal('');
+  readonly invoiceNotes = signal('');
+  readonly submittingInvoice = signal(false);
+  readonly invoiceError = signal<string | null>(null);
+
+  readonly invoiceTypeOptions: { value: InvoiceType; labelKey: string }[] = [
+    { value: 'subscription', labelKey: 'invoice.type.subscription' },
+    { value: 'setup_fee', labelKey: 'invoice.type.setup_fee' },
+    { value: 'custom', labelKey: 'invoice.type.custom' },
+  ];
+
+  readonly resetPasswordUser = signal<TenantUserSummary | null>(null);
+  readonly resetPasswordSubmitting = signal(false);
+  readonly resetPasswordResult = signal<string | null>(null);
+  readonly verifyDomainResult = signal<{ domain: string; verified: boolean; message: string } | null>(null);
+  readonly verifyDomainSubmitting = signal<string | null>(null);
 
   readonly tabs: { key: TabKey; labelKey: string }[] = [
     { key: 'overview', labelKey: 'tenant.tab.overview' },
@@ -73,7 +97,13 @@ export class TenantDetailComponent implements OnInit {
       next: (t) => {
         this.tenant.set(t);
         this.loadOverview(id);
-        this.api.getTenantPaymentSummary(id).subscribe((s) => this.paymentSummary.set(s));
+        this.api
+          .getTenantPaymentSummary(id)
+          .pipe(finalize(() => this.paymentSummaryLoaded.set(true)))
+          .subscribe({
+            next: (s) => this.paymentSummary.set(s),
+            error: () => this.paymentSummary.set(null),
+          });
         this.loading.set(false);
       },
       error: () => {
@@ -81,6 +111,129 @@ export class TenantDetailComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  impersonate(): void {
+    const id = this.tenant()?.id;
+    if (!id) return;
+
+    const newTab = window.open('', '_blank');
+
+    this.api.impersonateTenant(id).subscribe({
+      next: (res) => {
+        const url = res.dashboardUrl?.trim()
+          ? res.dashboardUrl
+          : `/dashboard?impersonate=${encodeURIComponent(res.token)}`;
+        if (newTab && !newTab.closed) {
+          newTab.location.href = url;
+        } else {
+          window.open(url, '_blank');
+        }
+      },
+      error: () => newTab?.close(),
+    });
+  }
+
+  openCreateInvoice(): void {
+    this.invoiceType.set('custom');
+    this.invoiceDescription.set('');
+    this.invoiceAmount.set('');
+    this.invoiceDueDate.set('');
+    this.invoiceNotes.set('');
+    this.invoiceError.set(null);
+    this.showInvoiceDialog.set(true);
+  }
+
+  submitInvoice(): void {
+    const tenantId = this.tenant()?.id;
+    if (!tenantId) return;
+    const amount = parseFloat(this.invoiceAmount());
+    if (!this.invoiceDescription().trim() || isNaN(amount) || amount <= 0 || !this.invoiceDueDate()) {
+      this.invoiceError.set('invoice.form.validation_error');
+      return;
+    }
+    this.submittingInvoice.set(true);
+    this.invoiceError.set(null);
+    this.api.createTenantInvoice(tenantId, {
+      type: this.invoiceType(),
+      amount,
+      description: this.invoiceDescription().trim(),
+      dueDate: this.invoiceDueDate(),
+      notes: this.invoiceNotes().trim() || undefined,
+    }).subscribe({
+      next: () => {
+        this.submittingInvoice.set(false);
+        this.showInvoiceDialog.set(false);
+        this.loadInvoices(tenantId);
+      },
+      error: () => {
+        this.submittingInvoice.set(false);
+        this.invoiceError.set('invoice.form.server_error');
+      },
+    });
+  }
+
+  openResetPasswordConfirm(user: TenantUserSummary): void {
+    this.resetPasswordUser.set(user);
+  }
+
+  cancelResetPassword(): void {
+    this.resetPasswordUser.set(null);
+  }
+
+  confirmResetPassword(): void {
+    const user = this.resetPasswordUser();
+    const tenantId = this.tenant()?.id;
+    if (!user || !tenantId) return;
+    this.resetPasswordSubmitting.set(true);
+    this.api.resetTenantUserPassword(tenantId, user.id).subscribe({
+      next: (res) => {
+        this.resetPasswordSubmitting.set(false);
+        this.resetPasswordUser.set(null);
+        if (res) this.resetPasswordResult.set(res.tempPassword);
+      },
+      error: () => {
+        this.resetPasswordSubmitting.set(false);
+        this.resetPasswordUser.set(null);
+      },
+    });
+  }
+
+  dismissResetPassword(): void {
+    this.resetPasswordResult.set(null);
+  }
+
+  reverifyDomain(domain: string): void {
+    const tenantId = this.tenant()?.id;
+    if (!tenantId) return;
+    this.verifyDomainSubmitting.set(domain);
+    this.api.verifyTenantDomain(tenantId, domain).subscribe({
+      next: (res) => {
+        this.verifyDomainSubmitting.set(null);
+        if (res) {
+          this.verifyDomainResult.set({ domain, verified: res.verified, message: res.message });
+          this.loadDomains(tenantId);
+        } else {
+          this.verifyDomainResult.set({
+            domain,
+            verified: false,
+            message: 'Verification request failed. Please try again.',
+          });
+        }
+      },
+      error: () => {
+        this.verifyDomainSubmitting.set(null);
+        this.verifyDomainResult.set({
+          domain,
+          verified: false,
+          message: 'Verification request failed. Please try again.',
+        });
+      },
+    });
+  }
+
+  dismissVerifyDomain(): void {
+    this.verifyDomainResult.set(null);
   }
 
   setTab(tab: TabKey): void {

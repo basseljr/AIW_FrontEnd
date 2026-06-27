@@ -19,6 +19,7 @@ import {
   MenuItemRequest,
   ModifierGroup,
 } from '../../core/models/catalog.model';
+import { BulkUploadDialogComponent } from '../../shared/bulk-upload/bulk-upload-dialog.component';
 
 type ItemTab = 'basic' | 'images' | 'availability' | 'modifiers';
 
@@ -65,7 +66,7 @@ function emptyItemForm(categoryId = ''): ItemForm {
 @Component({
   selector: 'db-menu',
   standalone: true,
-  imports: [FormsModule, TranslateModule],
+  imports: [FormsModule, TranslateModule, BulkUploadDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="db-menu">
@@ -75,6 +76,9 @@ function emptyItemForm(categoryId = ''): ItemForm {
         <div class="db-menu__header-actions">
           <button class="db-menu__btn-secondary" type="button" (click)="openAddCategory()">
             + {{ 'menu.add_category' | translate }}
+          </button>
+          <button class="db-menu__btn-secondary" type="button" data-testid="db-menu-bulk-upload" (click)="openBulkUpload()">
+            {{ 'bulk_upload.btn_label' | translate }}
           </button>
           <button class="db-menu__btn-primary" type="button" [disabled]="!selectedCategoryId()" (click)="openAddItem()">
             + {{ 'menu.add_item' | translate }}
@@ -234,6 +238,11 @@ function emptyItemForm(categoryId = ''): ItemForm {
             </footer>
           </div>
         </div>
+      }
+
+      <!-- Bulk upload dialog -->
+      @if (showBulkUpload()) {
+        <db-bulk-upload-dialog entityType="menu" (closed)="onBulkUploadClosed($event)"></db-bulk-upload-dialog>
       }
 
       <!-- Item drawer -->
@@ -981,6 +990,7 @@ export class MenuComponent implements OnInit {
   readonly itemFormError = signal<string | null>(null);
   readonly showCatForm = signal(false);
   readonly showItemForm = signal(false);
+  readonly showBulkUpload = signal(false);
   readonly selectedCategoryId = signal('');
   readonly catForm = signal<CategoryForm>(emptyCatForm());
   readonly itemForm = signal<ItemForm>(emptyItemForm());
@@ -1170,5 +1180,16 @@ export class MenuComponent implements OnInit {
   confirmDeleteItem(item: MenuItem): void {
     if (!confirm('Delete this menu item?')) return;
     this.menuSvc.delete(item.id).subscribe({ next: () => this.loadAllItems() });
+  }
+
+  openBulkUpload(): void {
+    this.showBulkUpload.set(true);
+  }
+
+  onBulkUploadClosed(result: { successCount: number } | null): void {
+    this.showBulkUpload.set(false);
+    if (result && result.successCount > 0) {
+      this.loadAllItems();
+    }
   }
 }

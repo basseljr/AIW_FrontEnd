@@ -81,8 +81,9 @@
         </label>
         <label>
           {{ 'flags.form.category' | translate }}
-          <select class="sa-input sa-input--select" [value]="form().category"
-            (change)="updateForm('category', $any($event.target).value)">
+          <select class="sa-input sa-input--select"
+            [ngModel]="form().category"
+            (ngModelChange)="updateForm('category', $event)">
             @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
           </select>
         </label>

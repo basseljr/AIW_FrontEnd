@@ -14,6 +14,7 @@ import { HttpClient } from '@angular/common/http';
 import { LanguageToggleService } from '@shared/i18n';
 import { ApiClient, API_BASE_URL } from '@shared/api';
 import { AccountService } from '../../../core/services/account.service';
+import { CartService } from '../../../core/services/cart.service';
 import { TenantConfigService } from '../../../core/services/tenant-config.service';
 import { OrderSummary } from '../../../core/models/auth.model';
 
@@ -90,7 +91,7 @@ import { OrderSummary } from '../../../core/models/auth.model';
         </div>
 
         @if (toastMsg()) {
-          <div class="orders__toast" role="status">{{ toastMsg() | translate }}</div>
+          <div class="orders__toast" [class.orders__toast--success]="toastMsg() === 'account.reorder_success'" role="status">{{ toastMsg() | translate }}</div>
         }
 
         @if (hasMore()) {
@@ -284,6 +285,11 @@ import { OrderSummary } from '../../../core/models/auth.model';
         padding-inline: 1rem;
         font-size: 0.875rem;
       }
+      .orders__toast--success {
+        background: #dcfce7;
+        color: var(--color-success, #16a34a);
+        border-color: #bbf7d0;
+      }
 
       .orders__more-row {
         display: flex;
@@ -344,6 +350,7 @@ export class AccountOrdersComponent implements OnInit {
   private readonly lang = inject(LanguageToggleService);
   private readonly tenantConfig = inject(TenantConfigService);
   private readonly router = inject(Router);
+  private readonly cartService = inject(CartService);
 
   readonly activeLang = this.lang.current;
 
@@ -433,7 +440,12 @@ export class AccountOrdersComponent implements OnInit {
     this.http
       .post(`${this.baseUrl}/storefront/orders/${order.id}/reorder`, {}, { withCredentials: true })
       .subscribe({
-        next: () => this.router.navigate(['/', this.activeLang(), 'cart']),
+        next: () => {
+          this.cartService.reload();
+          this.toastMsg.set('account.reorder_success');
+          setTimeout(() => this.toastMsg.set(''), 3500);
+          this.router.navigate(['/', this.activeLang(), 'cart']);
+        },
         error: () => {
           this.toastMsg.set('account.reorder_unavailable');
           setTimeout(() => this.toastMsg.set(''), 3500);

@@ -33,7 +33,22 @@ export class CommsProvidersComponent implements OnInit {
   }
 
   toggle(p: CommsProviderConfig): void {
-    this.api.toggleCommsProvider(p.key, !p.isEnabled).subscribe(() => this.load());
+    const nextEnabled = !p.isEnabled;
+    this.providers.update((list) =>
+      list.map((row) => (row.key === p.key ? { ...row, isEnabled: nextEnabled } : row)),
+    );
+    this.api.toggleCommsProvider(p.key, nextEnabled).subscribe({
+      next: (updated) => {
+        this.providers.update((list) =>
+          list.map((row) => (row.key === p.key ? { ...row, ...updated } : row)),
+        );
+      },
+      error: () => {
+        this.providers.update((list) =>
+          list.map((row) => (row.key === p.key ? { ...row, isEnabled: !nextEnabled } : row)),
+        );
+      },
+    });
   }
 
   iconForType(type: string): string {

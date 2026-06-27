@@ -62,6 +62,13 @@ const NAV_SECTIONS: NavSection[] = [
         businessTypes: ['restaurant'],
       },
       {
+        labelKey: 'nav.menu_schedule',
+        route: '/menu/schedule',
+        icon: '⏰',
+        roles: ['owner', 'manager'],
+        businessTypes: ['restaurant'],
+      },
+      {
         labelKey: 'nav.kitchen',
         route: '/kds',
         icon: '👨‍🍳',
@@ -72,6 +79,13 @@ const NAV_SECTIONS: NavSection[] = [
         labelKey: 'nav.modifiers',
         route: '/modifiers',
         icon: '🧩',
+        roles: ['owner', 'manager'],
+        businessTypes: ['restaurant'],
+      },
+      {
+        labelKey: 'nav.tables',
+        route: '/tables',
+        icon: '🪑',
         roles: ['owner', 'manager'],
         businessTypes: ['restaurant'],
       },
@@ -155,6 +169,13 @@ const NAV_SECTIONS: NavSection[] = [
         labelKey: 'nav.loyalty',
         route: '/loyalty',
         icon: '⭐',
+        roles: ['owner', 'manager'],
+      },
+      {
+        // Gated server-side via feature.reviews; available to all business types
+        labelKey: 'nav.reviews',
+        route: '/reviews',
+        icon: '💬',
         roles: ['owner', 'manager'],
       },
       {

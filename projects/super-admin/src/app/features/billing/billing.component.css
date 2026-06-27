@@ -181,3 +181,93 @@
   margin: 0.125rem 0 0;
 }
 .sa-stat-card--skeleton { background: var(--surface-alt, #f1f5f9); }
+
+.sa-billing__form-error {
+  font-size: 0.8125rem;
+  color: var(--danger, #dc2626);
+  margin: 0.5rem 0 0;
+}
+
+.sa-toast {
+  position: fixed;
+  inset-block-end: 1.5rem;
+  inset-inline-end: 1.5rem;
+  z-index: 1100;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: var(--surface, #ffffff);
+  color: var(--text);
+  padding: 0.875rem 1rem;
+  border-radius: 10px;
+  border-inline-start: 4px solid var(--accent, #0f766e);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  max-inline-size: 26rem;
+  cursor: pointer;
+  animation: sa-toast-in 180ms ease-out;
+}
+.sa-toast--success { border-inline-start-color: var(--success, #16a34a); }
+.sa-toast--danger { border-inline-start-color: var(--danger, #dc2626); }
+.sa-toast__icon { font-size: 1.125rem; font-weight: 700; line-height: 1.2; }
+.sa-toast__body { flex: 1; min-inline-size: 0; }
+.sa-toast__message { font-size: 0.875rem; margin: 0; word-break: break-word; }
+.sa-toast__close {
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--text-subtle, #64748b);
+  cursor: pointer;
+  padding: 0 0.25rem;
+}
+@keyframes sa-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.sa-billing__tenant-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.sa-billing__tenant-dropdown {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  background: var(--surface-elevated, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  z-index: 50;
+  max-block-size: 14rem;
+  overflow-y: auto;
+  margin-block-start: 0.25rem;
+}
+.sa-billing__tenant-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  inline-size: 100%;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border: none;
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.sa-billing__tenant-option:hover,
+.sa-billing__tenant-option--selected {
+  background: var(--surface-alt, #f1f5f9);
+}
+.sa-billing__tenant-name { font-weight: 600; font-size: 0.875rem; }
+.sa-billing__tenant-slug { font-size: 0.75rem; color: var(--text-subtle, #64748b); }
+.sa-billing__tenant-empty {
+  padding: 0.75rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-subtle, #64748b);
+  text-align: center;
+}

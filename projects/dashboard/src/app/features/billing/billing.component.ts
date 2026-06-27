@@ -5,15 +5,19 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { BillingService } from '../../core/services/billing.service';
 import { BillingCurrentPlan, BillingInvoice } from '../../core/models/billing.model';
+import { SettingsService } from '../../core/services/settings.service';
+import { DashboardAuthService } from '../../core/services/dashboard-auth.service';
+import { BankDetails } from '../../core/models/settings.model';
 
 @Component({
   selector: 'db-billing',
   standalone: true,
-  imports: [TranslateModule],
+  imports: [TranslateModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="db-bill">
@@ -152,6 +156,131 @@ import { BillingCurrentPlan, BillingInvoice } from '../../core/models/billing.mo
           </div>
         }
       </div>
+
+      <!-- Bank Details (Owner only) -->
+      @if (isOwner()) {
+        <section class="db-bill__bank-card" aria-labelledby="db-bill-bank-title">
+          <header class="db-bill__bank-header">
+            <h2 id="db-bill-bank-title" class="db-bill__section-title">
+              {{ 'billing_page.bank_details_title' | translate }}
+            </h2>
+            <p class="db-bill__bank-desc">{{ 'billing_page.bank_details_desc' | translate }}</p>
+          </header>
+
+          @if (bankLoading()) {
+            <div class="db-bill__plan-sk" aria-hidden="true">
+              <span class="db-bill__sk db-bill__sk--detail"></span>
+              <span class="db-bill__sk db-bill__sk--detail"></span>
+              <span class="db-bill__sk db-bill__sk--detail"></span>
+            </div>
+          } @else {
+            <form class="db-bill__bank-form" (ngSubmit)="saveBankDetails()" #bankForm="ngForm" novalidate>
+              <div class="db-bill__bank-grid">
+                <label class="db-bill__field">
+                  <span class="db-bill__field-label">{{ 'billing_page.bank_account_holder' | translate }} <span class="db-bill__req" aria-hidden="true">*</span></span>
+                  <input
+                    class="db-bill__input"
+                    type="text"
+                    name="accountHolderName"
+                    [(ngModel)]="bankAccountHolderName"
+                    required
+                    maxlength="200"
+                    autocomplete="off"
+                  />
+                </label>
+
+                <label class="db-bill__field">
+                  <span class="db-bill__field-label">{{ 'billing_page.bank_name' | translate }} <span class="db-bill__req" aria-hidden="true">*</span></span>
+                  <input
+                    class="db-bill__input"
+                    type="text"
+                    name="bankName"
+                    [(ngModel)]="bankName"
+                    required
+                    maxlength="200"
+                    autocomplete="off"
+                  />
+                </label>
+
+                <label class="db-bill__field db-bill__field--wide">
+                  <span class="db-bill__field-label">{{ 'billing_page.bank_iban' | translate }} <span class="db-bill__req" aria-hidden="true">*</span></span>
+                  <input
+                    class="db-bill__input db-bill__input--mono"
+                    type="text"
+                    name="iban"
+                    [ngModel]="bankIban()"
+                    (ngModelChange)="bankIban.set($event)"
+                    (blur)="normalizeIban()"
+                    required
+                    maxlength="40"
+                    autocomplete="off"
+                    [style.text-transform]="'uppercase'"
+                  />
+                </label>
+
+                <label class="db-bill__field">
+                  <span class="db-bill__field-label">{{ 'billing_page.bank_account_number' | translate }} <span class="db-bill__req" aria-hidden="true">*</span></span>
+                  <input
+                    class="db-bill__input db-bill__input--mono"
+                    type="text"
+                    name="accountNumber"
+                    [(ngModel)]="bankAccountNumber"
+                    required
+                    maxlength="64"
+                    autocomplete="off"
+                  />
+                </label>
+
+                <label class="db-bill__field">
+                  <span class="db-bill__field-label">{{ 'billing_page.bank_swift' | translate }}</span>
+                  <input
+                    class="db-bill__input db-bill__input--mono"
+                    type="text"
+                    name="swiftBic"
+                    [(ngModel)]="bankSwiftBic"
+                    maxlength="11"
+                    autocomplete="off"
+                    [style.text-transform]="'uppercase'"
+                  />
+                </label>
+
+                <label class="db-bill__field db-bill__field--wide">
+                  <span class="db-bill__field-label">{{ 'billing_page.bank_email' | translate }}</span>
+                  <input
+                    class="db-bill__input"
+                    type="email"
+                    name="bankEmail"
+                    [(ngModel)]="bankEmail"
+                    maxlength="200"
+                    autocomplete="off"
+                  />
+                  <span class="db-bill__field-hint">{{ 'billing_page.bank_email_hint' | translate }}</span>
+                </label>
+              </div>
+
+              @if (bankSuccess()) {
+                <div class="db-bill__success" role="status">{{ 'billing_page.bank_save_success' | translate }}</div>
+              }
+              @if (bankError()) {
+                <div class="db-bill__inline-error" role="alert">{{ bankError() }}</div>
+              }
+
+              <div class="db-bill__bank-actions">
+                <button
+                  class="db-bill__save-btn"
+                  type="submit"
+                  [disabled]="bankSaving() || !bankForm.form.valid"
+                >
+                  @if (bankSaving()) {
+                    <span class="db-bill__spinner" aria-hidden="true"></span>
+                  }
+                  {{ 'billing_page.bank_save_btn' | translate }}
+                </button>
+              </div>
+            </form>
+          }
+        </section>
+      }
     </div>
   `,
   styles: [`
@@ -423,10 +552,129 @@ import { BillingCurrentPlan, BillingInvoice } from '../../core/models/billing.mo
       clip: rect(0,0,0,0);
       white-space: nowrap;
     }
+
+    .db-bill__bank-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 1.375rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .db-bill__bank-header { margin-block-end: 1rem; }
+
+    .db-bill__bank-desc {
+      margin: 0.375rem 0 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .db-bill__bank-form { display: flex; flex-direction: column; gap: 1rem; }
+
+    .db-bill__bank-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.875rem 1.25rem;
+    }
+
+    @media (max-width: 640px) {
+      .db-bill__bank-grid { grid-template-columns: 1fr; }
+    }
+
+    .db-bill__field { display: flex; flex-direction: column; gap: 0.375rem; }
+    .db-bill__field--wide { grid-column: 1 / -1; }
+
+    .db-bill__field-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+
+    .db-bill__req { color: var(--error); margin-inline-start: 0.125rem; }
+
+    .db-bill__field-hint {
+      font-size: 0.6875rem;
+      color: var(--text-muted);
+    }
+
+    .db-bill__input {
+      padding-block: 0.5rem;
+      padding-inline: 0.75rem;
+      font-size: 0.875rem;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .db-bill__input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+
+    .db-bill__input--mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.02em;
+    }
+
+    .db-bill__bank-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .db-bill__save-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.5rem;
+      padding-inline: 1.125rem;
+      font-size: 0.875rem;
+      font-family: inherit;
+      font-weight: 600;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.05s ease;
+    }
+
+    .db-bill__save-btn:hover:not(:disabled) { opacity: 0.92; }
+    .db-bill__save-btn:active:not(:disabled) { transform: translateY(1px); }
+    .db-bill__save-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .db-bill__spinner {
+      inline-size: 14px;
+      block-size: 14px;
+      border-radius: 50%;
+      border: 2px solid color-mix(in srgb, var(--on-accent) 35%, transparent);
+      border-block-start-color: var(--on-accent);
+      animation: db-bill-spin 0.7s linear infinite;
+    }
+
+    @keyframes db-bill-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .db-bill__success {
+      padding-block: 0.5rem;
+      padding-inline: 0.75rem;
+      font-size: 0.8125rem;
+      background: color-mix(in srgb, var(--success) 10%, transparent);
+      color: var(--success);
+      border-radius: var(--radius-control);
+    }
   `],
 })
 export class BillingComponent implements OnInit {
   private readonly billingService = inject(BillingService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly authService = inject(DashboardAuthService);
   private readonly translate = inject(TranslateService);
 
   readonly plan = signal<BillingCurrentPlan | null>(null);
@@ -436,9 +684,32 @@ export class BillingComponent implements OnInit {
   readonly planError = signal(false);
   readonly invoicesError = signal(false);
 
+  // ── Bank Details (Owner only) ───────────────────────────────────────────────
+  readonly currentUserRole = signal<string | null>(null);
+  readonly isOwner = signal<boolean>(false);
+  readonly bankLoading = signal(false);
+  readonly bankSaving = signal(false);
+  readonly bankSuccess = signal(false);
+  readonly bankError = signal<string | null>(null);
+
+  bankAccountHolderName = '';
+  bankName = '';
+  readonly bankIban = signal<string>('');
+  bankAccountNumber = '';
+  bankSwiftBic = '';
+  bankEmail = '';
+
   ngOnInit(): void {
     this.loadPlan();
     this.loadInvoices();
+
+    const role = this.authService.currentUser()?.role ?? null;
+    this.currentUserRole.set(role);
+    this.isOwner.set(role === 'owner');
+
+    if (this.isOwner()) {
+      this.loadBankDetails();
+    }
   }
 
   loadPlan(): void {
@@ -491,5 +762,88 @@ export class BillingComponent implements OnInit {
       const label = s.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
       return label;
     } catch { return '—'; }
+  }
+
+  loadBankDetails(): void {
+    this.bankLoading.set(true);
+    this.bankError.set(null);
+    this.settingsService.getBankDetails().subscribe({
+      next: (data: BankDetails | null) => {
+        if (data) {
+          this.applyBankDetails(data);
+        } else {
+          this.resetBankFields();
+        }
+        this.bankLoading.set(false);
+      },
+      error: () => {
+        this.resetBankFields();
+        this.bankLoading.set(false);
+      },
+    });
+  }
+
+  normalizeIban(): void {
+    const raw = this.bankIban() ?? '';
+    const cleaned = raw.replace(/\s+/g, '').toUpperCase();
+    if (cleaned !== raw) {
+      this.bankIban.set(cleaned);
+    }
+  }
+
+  saveBankDetails(): void {
+    if (this.bankSaving()) return;
+
+    this.normalizeIban();
+    this.bankSaving.set(true);
+    this.bankSuccess.set(false);
+    this.bankError.set(null);
+
+    const payload: BankDetails = {
+      accountHolderName: this.bankAccountHolderName.trim(),
+      bankName: this.bankName.trim(),
+      iban: this.bankIban().trim(),
+      accountNumber: this.bankAccountNumber.trim(),
+      swiftBic: this.trimToNull(this.bankSwiftBic),
+      bankEmail: this.trimToNull(this.bankEmail),
+    };
+
+    this.settingsService.updateBankDetails(payload).subscribe({
+      next: (saved) => {
+        this.applyBankDetails(saved);
+        this.bankSaving.set(false);
+        this.bankSuccess.set(true);
+        setTimeout(() => this.bankSuccess.set(false), 3000);
+      },
+      error: (err: any) => {
+        const message = err?.error?.message
+          ?? this.translate.instant('billing_page.bank_iban_invalid');
+        this.bankError.set(message);
+        this.bankSaving.set(false);
+      },
+    });
+  }
+
+  private applyBankDetails(data: BankDetails): void {
+    this.bankAccountHolderName = data.accountHolderName ?? '';
+    this.bankName = data.bankName ?? '';
+    this.bankIban.set(data.iban ?? '');
+    this.bankAccountNumber = data.accountNumber ?? '';
+    this.bankSwiftBic = data.swiftBic ?? '';
+    this.bankEmail = data.bankEmail ?? '';
+  }
+
+  private resetBankFields(): void {
+    this.bankAccountHolderName = '';
+    this.bankName = '';
+    this.bankIban.set('');
+    this.bankAccountNumber = '';
+    this.bankSwiftBic = '';
+    this.bankEmail = '';
+  }
+
+  private trimToNull(value: string | null | undefined): string | null {
+    const trimmed = (value ?? '').trim();
+    return trimmed.length === 0 ? null : trimmed;
   }
 }

@@ -330,6 +330,7 @@
     },
     "create_invoice": "+ Create manual invoice",
     "no_invoices": "No invoices for this tenant yet.",
+    "impersonate": "Impersonate",
     "users": {
       "name": "Name",
       "email": "Email",
@@ -337,7 +338,13 @@
       "last_login": "Last login",
       "status": "Status",
       "actions": "Actions",
-      "reset_pw": "Reset password"
+      "reset_pw": "Reset password",
+      "reset_pw_done": "Password Reset",
+      "reset_pw_hint": "Share this temporary password with the user. It will not be shown again.",
+      "reset_pw_confirm_title": "Send password reset email?",
+      "reset_pw_confirm_body": "Send password reset email to {{email}}?",
+      "reset_pw_confirm_action": "Send reset email",
+      "reset_pw_sending": "Sending…"
     },
     "no_users": "No staff users found.",
     "customers": {
@@ -352,7 +359,26 @@
     "domain": {
       "verified": "Verified",
       "pending": "Pending",
-      "re_verify": "Re-verify"
+      "re_verify": "Re-verify",
+      "verifying": "Verifying…",
+      "verify_result": "Domain Verification"
+    }
+  },
+  "invoice": {
+    "form": {
+      "type": "Invoice type",
+      "description": "Description",
+      "amount": "Amount",
+      "due_date": "Due date",
+      "notes": "Notes",
+      "submit": "Create invoice",
+      "validation_error": "Description, amount (greater than 0), and due date are required.",
+      "server_error": "Failed to create invoice. Please try again."
+    },
+    "type": {
+      "subscription": "Subscription",
+      "setup_fee": "Setup fee",
+      "custom": "Custom"
     }
   },
   "tenant_detail": {
@@ -431,12 +457,31 @@
     },
     "form": {
       "tenant_id": "Tenant",
+      "tenant_search_placeholder": "Search tenants…",
+      "tenant_no_results": "No tenants match your search.",
       "type": "Type",
       "due_date": "Due date",
       "line_items": "Line items",
       "tax": "Tax (KD)",
-      "total": "Total"
+      "total": "Total",
+      "validation_error": "Tenant, due date, and at least one valid line item are required.",
+      "server_error": "Failed to create invoice. Please try again.",
+      "created_success": "Invoice created and sent."
+    },
+    "generating": "Generating…"
+  },
+  "invoice": {
+    "form": {
+      "description": "Description",
+      "amount": "Amount (KWD)",
+      "due_date": "Due date",
+      "notes": "Notes (optional)",
+      "submit": "Create invoice"
     }
+  },
+  "common": {
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "invoices": {
     "title": "Invoices",
@@ -542,8 +587,11 @@
     },
     "actions": {
       "edit": "Edit",
-      "archive": "Archive"
+      "archive": "Archive",
+      "restore": "Restore"
     },
+    "show_archived": "Show archived",
+    "archived_badge": "Archived",
     "form": {
       "name": "Plan name",
       "description": "Description",
@@ -559,7 +607,9 @@
       "max_products": "Max products",
       "visible": "Visible on pricing page",
       "highlight": "Highlight as 'Most Popular'",
-      "flags": "Included feature flags"
+      "flags": "Included feature flags",
+      "select_all": "Select All",
+      "select_all_hint": "Toggle every feature flag on or off"
     }
   },
   "templates": {

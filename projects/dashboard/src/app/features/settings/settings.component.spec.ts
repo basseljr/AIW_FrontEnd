@@ -3,13 +3,15 @@ import { of } from 'rxjs';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 
 import { SettingsService } from '../../core/services/settings.service';
+import { DashboardAuthService } from '../../core/services/dashboard-auth.service';
 import { SettingsComponent } from './settings.component';
 
 class MockLoader implements TranslateLoader {
   getTranslation() { return of({}); }
 }
 
-function buildFixture() {
+function buildFixture(options?: { role?: 'owner' | 'manager' | 'staff' }) {
+  const role = options?.role ?? 'owner';
   const mockSettings = {
     getGeneral: jasmine.createSpy('getGeneral').and.returnValue(of({ preparationTime: 30, businessHours: [] })),
     updateGeneral: jasmine.createSpy('updateGeneral').and.returnValue(of({ preparationTime: 30, businessHours: [] })),
@@ -39,6 +41,36 @@ function buildFixture() {
     })),
     testPaymentConfig: jasmine.createSpy('testPaymentConfig').and.returnValue(of({ success: true, message: 'Connected' })),
     deletePaymentConfig: jasmine.createSpy('deletePaymentConfig').and.returnValue(of(undefined)),
+    getDangerZoneStatus: jasmine.createSpy('getDangerZoneStatus').and.returnValue(of({
+      isStorefrontSuspended: false,
+      deletionRequestedAt: null,
+      deletionScheduledAt: null,
+    })),
+    exportData: jasmine.createSpy('exportData').and.returnValue(of(new Blob(['{}'], { type: 'application/json' }))),
+    setSuspended: jasmine.createSpy('setSuspended').and.callFake((suspended: boolean) => of({ suspended })),
+    requestAccountDeletion: jasmine.createSpy('requestAccountDeletion').and.returnValue(of({
+      isStorefrontSuspended: false,
+      deletionRequestedAt: '2026-06-20T00:00:00Z',
+      deletionScheduledAt: '2026-07-04T00:00:00Z',
+    })),
+    getIntegrations: jasmine.createSpy('getIntegrations').and.returnValue(of({
+      googleAnalyticsId: null,
+      facebookPixelId: null,
+      whatsappBusinessNumber: null,
+      customDomain: null,
+      webhookUrl: null,
+    })),
+    updateIntegrations: jasmine.createSpy('updateIntegrations').and.returnValue(of({
+      googleAnalyticsId: null,
+      facebookPixelId: null,
+      whatsappBusinessNumber: null,
+      customDomain: null,
+      webhookUrl: null,
+    })),
+  };
+
+  const mockAuth = {
+    currentUser: () => ({ userId: 'u-1', tenantId: 't-1', role, email: 'owner@example.com' }),
   };
 
   TestBed.configureTestingModule({
@@ -48,10 +80,11 @@ function buildFixture() {
     ],
     providers: [
       { provide: SettingsService, useValue: mockSettings },
+      { provide: DashboardAuthService, useValue: mockAuth },
     ],
   });
 
-  return { fixture: TestBed.createComponent(SettingsComponent), mockSettings };
+  return { fixture: TestBed.createComponent(SettingsComponent), mockSettings, mockAuth };
 }
 
 describe('SettingsComponent', () => {
@@ -268,4 +301,146 @@ describe('SettingsComponent', () => {
     expect(mockSettings.deletePaymentConfig).toHaveBeenCalledWith('cfg-1');
     expect(fixture.componentInstance.paymentConfigs().length).toBe(0);
   }));
+
+  // ── Danger Zone tests ──────────────────────────────────────────────────────
+
+  it('includes danger-zone tab at the end of tabs', () => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    const tabs = fixture.componentInstance.tabs;
+    expect(tabs[tabs.length - 1].id).toBe('danger-zone');
+  });
+
+  it('renders the danger zone panel when active', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.switchTab('danger-zone');
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('.db-set__panel--danger');
+    expect(panel).toBeTruthy();
+  }));
+
+  it('loads danger zone status on init', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    expect(mockSettings.getDangerZoneStatus).toHaveBeenCalled();
+    expect(fixture.componentInstance.isStorefrontSuspended()).toBeFalse();
+  }));
+
+  it('toggleSuspend() calls setSuspended on service', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.toggleSuspend(true);
+    tick();
+    expect(mockSettings.setSuspended).toHaveBeenCalledWith(true);
+    expect(fixture.componentInstance.isStorefrontSuspended()).toBeTrue();
+    tick(3001);
+  }));
+
+  it('confirmDelete() is gated by DELETE text and calls requestAccountDeletion when matched', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.componentInstance.openDeleteConfirm();
+    // Wrong text — should not call
+    fixture.componentInstance.deleteConfirmText = 'delete';
+    fixture.componentInstance.confirmDelete();
+    tick();
+    expect(mockSettings.requestAccountDeletion).not.toHaveBeenCalled();
+
+    // Correct text — should call
+    fixture.componentInstance.deleteConfirmText = 'DELETE';
+    fixture.componentInstance.confirmDelete();
+    tick();
+    expect(mockSettings.requestAccountDeletion).toHaveBeenCalled();
+    expect(fixture.componentInstance.deletionScheduledAt()).toBe('2026-07-04T00:00:00Z');
+    expect(fixture.componentInstance.showDeleteConfirm()).toBeFalse();
+    tick(3001);
+  }));
+
+  it('hides the delete-account section for non-owner roles', fakeAsync(() => {
+    const { fixture } = buildFixture({ role: 'manager' });
+    fixture.detectChanges();
+    tick();
+    expect(fixture.componentInstance.currentUserRole()).toBe('manager');
+    fixture.componentInstance.switchTab('danger-zone');
+    fixture.detectChanges();
+    const deleteBtn = fixture.nativeElement.querySelector('.db-set__danger-delete-btn');
+    expect(deleteBtn).toBeFalsy();
+  }));
+
+  it('exportData() triggers blob download and clears loading state', fakeAsync(() => {
+    const { fixture, mockSettings } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    const createSpy = spyOn(URL, 'createObjectURL').and.returnValue('blob:fake');
+    const revokeSpy = spyOn(URL, 'revokeObjectURL');
+    fixture.componentInstance.exportData();
+    tick();
+    expect(mockSettings.exportData).toHaveBeenCalled();
+    expect(createSpy).toHaveBeenCalled();
+    expect(revokeSpy).toHaveBeenCalled();
+    expect(fixture.componentInstance.exportLoading()).toBeFalse();
+  }));
+
+  describe('Integrations tab', () => {
+    it('does not call getIntegrations on init (lazy-load)', fakeAsync(() => {
+      const { fixture, mockSettings } = buildFixture();
+      fixture.detectChanges();
+      tick();
+      expect(mockSettings.getIntegrations).not.toHaveBeenCalled();
+    }));
+
+    it('switching to integrations tab fires GET request and renders panel', fakeAsync(() => {
+      const { fixture, mockSettings } = buildFixture();
+      mockSettings.getIntegrations.and.returnValue(of({
+        googleAnalyticsId: 'G-TEST',
+        facebookPixelId: 'fb-pixel',
+        whatsappBusinessNumber: '+96599887766',
+        customDomain: 'shop.example.com',
+        webhookUrl: 'https://hooks.example.com/post',
+      }));
+      fixture.detectChanges();
+      tick();
+      fixture.componentInstance.switchTab('integrations');
+      tick();
+      fixture.detectChanges();
+      expect(mockSettings.getIntegrations).toHaveBeenCalled();
+      expect(fixture.componentInstance.activeTab()).toBe('integrations');
+      expect(fixture.componentInstance.integrationsGoogleAnalytics).toBe('G-TEST');
+      expect(fixture.componentInstance.integrationsCustomDomain).toBe('shop.example.com');
+    }));
+
+    it('switching to integrations tab twice only calls GET once', fakeAsync(() => {
+      const { fixture, mockSettings } = buildFixture();
+      fixture.detectChanges();
+      tick();
+      fixture.componentInstance.switchTab('integrations');
+      tick();
+      fixture.componentInstance.switchTab('general');
+      fixture.componentInstance.switchTab('integrations');
+      tick();
+      expect(mockSettings.getIntegrations).toHaveBeenCalledTimes(1);
+    }));
+
+    it('saveIntegrations() calls updateIntegrations on service', fakeAsync(() => {
+      const { fixture, mockSettings } = buildFixture();
+      fixture.detectChanges();
+      tick();
+      fixture.componentInstance.switchTab('integrations');
+      tick();
+      fixture.componentInstance.integrationsGoogleAnalytics = 'G-XYZ';
+      fixture.componentInstance.integrationsWhatsApp = '+96599887766';
+      fixture.componentInstance.saveIntegrations();
+      tick();
+      expect(mockSettings.updateIntegrations).toHaveBeenCalledWith(jasmine.objectContaining({
+        googleAnalyticsId: 'G-XYZ',
+        whatsappBusinessNumber: '+96599887766',
+      }));
+      tick(3001);
+    }));
+  });
 });

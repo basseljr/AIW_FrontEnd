@@ -73,6 +73,11 @@ function confirmPasswordValidator(
               {{ errorMsg() | translate }}
             </div>
           }
+          @if (serverError()) {
+            <div class="reg-page__error" role="alert">
+              {{ serverError() }}
+            </div>
+          }
 
           <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
             <!-- Full name -->
@@ -148,6 +153,9 @@ function confirmPasswordValidator(
               />
               @if (touched() && form.controls.password.hasError('required')) {
                 <span class="reg-page__field-error">{{ 'errors.required' | translate }}</span>
+              }
+              @if (passwordServerError()) {
+                <span class="reg-page__field-error">{{ passwordServerError() }}</span>
               }
               @if (form.controls.password.value) {
                 <!-- Strength meter -->
@@ -454,6 +462,8 @@ export class RegisterComponent {
   readonly activeLang = this.lang.current;
   readonly isLoading = this.authService.isLoading;
   readonly errorMsg = signal<string>('');
+  readonly serverError = signal<string>('');
+  readonly passwordServerError = signal<string>('');
   readonly touched = signal(false);
 
   readonly form = this.fb.nonNullable.group({
@@ -479,17 +489,34 @@ export class RegisterComponent {
     const phoneVal = phone.trim() ? phone.trim() : null;
 
     this.errorMsg.set('');
+    this.serverError.set('');
+    this.passwordServerError.set('');
     this.authService.register(fullName, email, password, phoneVal, guestCartId).subscribe({
       next: () => {
         this.router.navigate(['/', this.activeLang(), 'account']);
       },
       error: (err) => {
         const status = err?.status ?? 0;
+        const apiMessage =
+          (err?.error?.message as string | undefined) ??
+          (typeof err?.error === 'string' ? (err.error as string) : undefined);
+
         if (status === 409) {
           this.errorMsg.set('auth.email_already_exists');
-        } else {
-          this.errorMsg.set('errors.generic');
+          return;
         }
+
+        if (apiMessage && /password/i.test(apiMessage)) {
+          this.passwordServerError.set(apiMessage);
+          return;
+        }
+
+        if (apiMessage) {
+          this.serverError.set(apiMessage);
+          return;
+        }
+
+        this.errorMsg.set('errors.generic');
       },
     });
   }

@@ -73,6 +73,15 @@ describe('CatalogService', () => {
     req.flush({ id: 'item-1', nameEn: 'Shawarma', nameAr: 'شاورما', categoryId: 'cat-1', categoryNameEn: 'Mains', categoryNameAr: 'الرئيسية', price: 2.5 } satisfies CatalogItemDetail);
   });
 
+  it('getItemDetail() omits the category segment when categoryId is empty', () => {
+    setup();
+    service.getItemDetail('', 'item-99').subscribe();
+
+    const req = httpMock.expectOne(`${API_BASE}/storefront/catalog/items/item-99`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ id: 'item-99', nameEn: 'Deep Tissue', nameAr: 'تدليك', price: 15 } satisfies CatalogItemDetail);
+  });
+
   it('TransferState: uses cached data on client instead of making API call', () => {
     setup('browser');
     const cached: Category[] = [

@@ -9,12 +9,36 @@ import {
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { StaffService } from '../../core/services/staff.service';
-import { StaffMember, InviteStaffRequest, StaffRole } from '../../core/models/staff.model';
+import { BranchOption, StaffService } from '../../core/services/staff.service';
+import {
+  StaffMember,
+  InviteStaffRequest,
+  StaffRole,
+  StaffPermissionKey,
+  STAFF_PERMISSION_KEYS,
+  ROLE_DEFAULT_PERMISSIONS,
+} from '../../core/models/staff.model';
+
+interface EditStaffForm {
+  role: StaffRole;
+  branchId: string | null;
+  customPermissions: StaffPermissionKey[];
+  /** true if user has manually toggled checkboxes (so we stop re-applying role defaults). */
+  permissionsOverridden: boolean;
+}
 
 const SHIMMER_ROWS = [1, 2, 3, 4, 5];
 
 const INVITABLE_ROLES: StaffRole[] = ['manager', 'staff', 'driver', 'kitchen', 'accountant'];
+
+const KNOWN_TENANT_ROLES: ReadonlySet<string> = new Set([
+  'owner',
+  'manager',
+  'staff',
+  'kitchen',
+  'driver',
+  'accountant',
+]);
 
 @Component({
   selector: 'db-staff',
@@ -175,7 +199,7 @@ const INVITABLE_ROLES: StaffRole[] = ['manager', 'staff', 'driver', 'kitchen', '
                     <div class="db-staff__name-cell">
                       <div
                         class="db-staff__avatar"
-                        [attr.data-role]="member.roleKey"
+                        [attr.data-role]="displayRole(member.roleKey)"
                         aria-hidden="true"
                       >{{ initials(member.fullName) }}</div>
                       <span class="db-staff__name">{{ member.fullName }}</span>
@@ -185,8 +209,8 @@ const INVITABLE_ROLES: StaffRole[] = ['manager', 'staff', 'driver', 'kitchen', '
                     <span class="db-staff__email">{{ member.email }}</span>
                   </td>
                   <td class="db-staff__td">
-                    <span class="db-staff__role-badge" [attr.data-role]="member.roleKey">
-                      {{ ('staff_page.role_' + member.roleKey) | translate }}
+                    <span class="db-staff__role-badge" [attr.data-role]="displayRole(member.roleKey)">
+                      {{ ('staff_page.role_' + displayRole(member.roleKey)) | translate }}
                     </span>
                   </td>
                   <td class="db-staff__td">
@@ -200,6 +224,15 @@ const INVITABLE_ROLES: StaffRole[] = ['manager', 'staff', 'driver', 'kitchen', '
                   <td class="db-staff__td db-staff__td--actions">
                     <div class="db-staff__actions">
                       @if (member.roleKey !== 'owner') {
+                        <button
+                          class="db-staff__action-btn"
+                          type="button"
+                          [title]="'staff_page.edit_role' | translate"
+                          (click)="openEdit(member)"
+                        >
+                          <span aria-hidden="true">✎</span>
+                          <span class="db-staff__sr">{{ 'staff_page.edit_role' | translate }}</span>
+                        </button>
                         <button
                           class="db-staff__action-btn"
                           type="button"
@@ -245,6 +278,79 @@ const INVITABLE_ROLES: StaffRole[] = ['manager', 'staff', 'driver', 'kitchen', '
           </div>
         }
       </div>
+
+      <!-- ── Edit Role / Permissions dialog ──────────────────────────────────── -->
+      @if (editingMember()) {
+        <div class="db-staff__modal-backdrop" role="presentation" (click)="closeEdit()">
+          <div
+            class="db-staff__modal"
+            role="dialog"
+            aria-modal="true"
+            [attr.aria-label]="'staff_page.edit_role_title' | translate"
+            (click)="$event.stopPropagation()"
+          >
+            <h2 class="db-staff__modal-title">{{ 'staff_page.edit_role_title' | translate }}</h2>
+            <p class="db-staff__modal-sub">{{ editingMember()!.fullName }}</p>
+
+            <form class="db-staff__form" (ngSubmit)="submitEdit()">
+              <div class="db-staff__field-group">
+                <div class="db-staff__field">
+                  <label class="db-staff__label" for="edit-role">{{ 'staff_page.role' | translate }}</label>
+                  <select
+                    id="edit-role"
+                    class="db-staff__input db-staff__select"
+                    [(ngModel)]="editForm.role"
+                    name="role"
+                    (change)="onEditRoleChange()"
+                  >
+                    @for (role of invitableRoles; track role) {
+                      <option [value]="role">{{ ('staff_page.role_' + role) | translate }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="db-staff__field">
+                  <label class="db-staff__label" for="edit-branch">{{ 'staff_page.branch_assignment' | translate }}</label>
+                  <select
+                    id="edit-branch"
+                    class="db-staff__input db-staff__select"
+                    [(ngModel)]="editForm.branchId"
+                    name="branchId"
+                  >
+                    <option [ngValue]="null">{{ 'staff_page.branch_all' | translate }}</option>
+                    @for (b of branches(); track b.id) {
+                      <option [ngValue]="b.id">{{ b.nameEn }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <fieldset class="db-staff__perm-set">
+                <legend class="db-staff__perm-legend">{{ 'staff_page.permissions' | translate }}</legend>
+                <p class="db-staff__perm-hint">{{ 'staff_page.permissions_hint' | translate }}</p>
+                <div class="db-staff__perm-grid">
+                  @for (p of permissionKeys; track p) {
+                    <label class="db-staff__perm-row">
+                      <input
+                        type="checkbox"
+                        [checked]="hasPermission(p)"
+                        (change)="togglePermission(p, $event)"
+                      />
+                      <span>{{ ('staff_page.perm_' + p) | translate }}</span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+
+              <div class="db-staff__form-actions">
+                <button class="db-staff__btn-ghost" type="button" (click)="closeEdit()">{{ 'common.cancel' | translate }}</button>
+                <button class="db-staff__btn-primary" type="submit" [disabled]="savingEdit()">
+                  {{ savingEdit() ? ('common.saving' | translate) : ('common.save' | translate) }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
     </div>
   `,
   styles: [`
@@ -645,6 +751,97 @@ const INVITABLE_ROLES: StaffRole[] = ['manager', 'staff', 'driver', 'kitchen', '
       clip: rect(0,0,0,0);
       white-space: nowrap;
     }
+
+    /* ── Modal dialog ── */
+    .db-staff__modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+      animation: db-staff-fade-in 0.15s ease;
+    }
+
+    @keyframes db-staff-fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .db-staff__modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 1.5rem;
+      inline-size: 100%;
+      max-inline-size: 32rem;
+      max-block-size: calc(100vh - 2rem);
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+    }
+
+    .db-staff__modal-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 0.25rem;
+    }
+
+    .db-staff__modal-sub {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin: 0 0 1.25rem;
+    }
+
+    .db-staff__perm-set {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      padding: 0.875rem 1rem 1rem;
+      margin-block-start: 0.25rem;
+    }
+
+    .db-staff__perm-legend {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text);
+      padding-inline: 0.375rem;
+    }
+
+    .db-staff__perm-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin: 0 0 0.75rem;
+    }
+
+    .db-staff__perm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem 1rem;
+    }
+
+    @container (max-width: 480px) {
+      .db-staff__perm-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .db-staff__perm-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .db-staff__perm-row input[type='checkbox'] {
+      inline-size: 1rem;
+      block-size: 1rem;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
   `],
 })
 export class StaffComponent implements OnInit {
@@ -660,6 +857,12 @@ export class StaffComponent implements OnInit {
 
   readonly shimmerRows = SHIMMER_ROWS;
   readonly invitableRoles = INVITABLE_ROLES;
+  readonly permissionKeys = STAFF_PERMISSION_KEYS;
+
+  readonly editingMember = signal<StaffMember | null>(null);
+  readonly savingEdit = signal(false);
+  readonly branches = signal<BranchOption[]>([]);
+  editForm: EditStaffForm = this.blankEditForm();
 
   inviteForm: InviteStaffRequest = this.blankInviteForm();
 
@@ -667,6 +870,16 @@ export class StaffComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  private loadBranchesIfNeeded(): void {
+    if (this.branches().length > 0) return;
+    const obs = this.staffService.getBranches?.();
+    if (!obs) return;
+    obs.subscribe({
+      next: (b) => this.branches.set(b),
+      error: () => { /* branches optional in dialog */ },
+    });
   }
 
   load(): void {
@@ -756,6 +969,11 @@ export class StaffComponent implements OnInit {
     return name.split(' ').slice(0, 2).map((w) => w[0] ?? '').join('').toUpperCase();
   }
 
+  displayRole(roleKey: string | null | undefined): string {
+    const key = (roleKey ?? '').trim().toLowerCase();
+    return KNOWN_TENANT_ROLES.has(key) ? key : 'staff';
+  }
+
   formatLogin(date: string | null): string {
     if (!date) return '—';
     try {
@@ -772,5 +990,92 @@ export class StaffComponent implements OnInit {
 
   private blankInviteForm(): InviteStaffRequest {
     return { fullName: '', email: '', password: '', roleKey: 'staff' };
+  }
+
+  private blankEditForm(): EditStaffForm {
+    return {
+      role: 'staff',
+      branchId: null,
+      customPermissions: [],
+      permissionsOverridden: false,
+    };
+  }
+
+  openEdit(member: StaffMember): void {
+    const role = (this.displayRole(member.roleKey) as StaffRole);
+    const stored = (member.customPermissions ?? []) as StaffPermissionKey[];
+    const customPermissions = stored.length > 0
+      ? [...stored]
+      : [...ROLE_DEFAULT_PERMISSIONS[role]];
+
+    this.editForm = {
+      role,
+      branchId: member.branchId ?? null,
+      customPermissions,
+      permissionsOverridden: stored.length > 0,
+    };
+    this.editingMember.set(member);
+    this.errorMsg.set('');
+    this.loadBranchesIfNeeded();
+  }
+
+  closeEdit(): void {
+    if (this.savingEdit()) return;
+    this.editingMember.set(null);
+    this.editForm = this.blankEditForm();
+  }
+
+  onEditRoleChange(): void {
+    if (this.editForm.permissionsOverridden) return;
+    this.editForm.customPermissions = [...ROLE_DEFAULT_PERMISSIONS[this.editForm.role]];
+  }
+
+  hasPermission(p: StaffPermissionKey): boolean {
+    return this.editForm.customPermissions.includes(p);
+  }
+
+  togglePermission(p: StaffPermissionKey, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.editForm.permissionsOverridden = true;
+    if (checked) {
+      if (!this.editForm.customPermissions.includes(p)) {
+        this.editForm.customPermissions = [...this.editForm.customPermissions, p];
+      }
+    } else {
+      this.editForm.customPermissions = this.editForm.customPermissions.filter((x) => x !== p);
+    }
+  }
+
+  submitEdit(): void {
+    const member = this.editingMember();
+    if (!member || this.savingEdit()) return;
+
+    this.savingEdit.set(true);
+    this.errorMsg.set('');
+
+    const defaults = ROLE_DEFAULT_PERMISSIONS[this.editForm.role];
+    const isDefault =
+      !this.editForm.permissionsOverridden ||
+      (defaults.length === this.editForm.customPermissions.length &&
+        defaults.every((d) => this.editForm.customPermissions.includes(d)));
+
+    this.staffService.patchRole(member.userId, {
+      role: this.editForm.role,
+      branchId: this.editForm.branchId,
+      customPermissions: isDefault ? null : this.editForm.customPermissions,
+    }).subscribe({
+      next: (updated) => {
+        this.savingEdit.set(false);
+        this.staff.update((list) =>
+          list.map((m) => (m.userId === updated.userId ? { ...m, ...updated } : m)),
+        );
+        this.editingMember.set(null);
+        this.showSuccess('staff_page.role_updated');
+      },
+      error: (err) => {
+        this.savingEdit.set(false);
+        this.errorMsg.set(err?.error?.message ?? 'staff_page.error');
+      },
+    });
   }
 }

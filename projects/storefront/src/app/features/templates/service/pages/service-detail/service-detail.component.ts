@@ -178,13 +178,10 @@ export class ServiceDetailComponent implements OnInit {
   }
 
   onBookNow(): void {
-    const slug = this.item()?.slug;
-    if (slug) {
-      this.router.navigate(['/', this.lang(), 'book', slug]);
-    } else {
-      // Fallback: show toast if service slug is not yet loaded
-      this.toastVisible.set(true);
-      setTimeout(() => this.toastVisible.set(false), 3000);
-    }
+    const item = this.item();
+    if (!item) return;
+    // Services have no slug — use id (UUID) as the route identifier
+    const identifier = item.slug || item.id;
+    this.router.navigate(['/', this.lang(), 'book', identifier]);
   }
 }

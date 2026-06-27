@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
 import { CartItem } from '../models/catalog.model';
 
@@ -36,12 +36,35 @@ export class CheckoutService {
       .pipe(catchError(() => of([])));
   }
 
-  setCheckoutDetails(payload: SetCheckoutDetailsPayload): Observable<{ checkoutStep: string } | null> {
+  applyCoupon(payload: { cartId: string | null; couponCode: string }): Observable<{ success: true; discount: number; couponCode: string } | { success: false; message: string }> {
+    return this.http
+      .post<{ cart: unknown; couponCode: string; discountAmount: number }>(
+        `${this.baseUrl}/storefront/checkout/apply-coupon`,
+        payload,
+        { withCredentials: true },
+      )
+      .pipe(
+        map((res) => ({ success: true as const, discount: res.discountAmount, couponCode: res.couponCode })),
+        catchError((err: HttpErrorResponse) => {
+          const msg = (err.error?.message as string | undefined) ?? 'Coupon could not be applied.';
+          return of({ success: false as const, message: msg });
+        }),
+      );
+  }
+
+  setCheckoutDetails(payload: SetCheckoutDetailsPayload): Observable<{ checkoutStep: string } | { code: 'CART_EXPIRED' } | null> {
     return this.http
       .post<{ checkoutStep: string }>(`${this.baseUrl}/storefront/checkout/details`, payload, {
         withCredentials: true,
       })
-      .pipe(catchError(() => of(null)));
+      .pipe(
+        catchError((err: HttpErrorResponse) => {
+          if (err.status === 400 && err.error?.code === 'CART_EXPIRED') {
+            return of({ code: 'CART_EXPIRED' as const });
+          }
+          return of(null);
+        })
+      );
   }
 
   getPaymentMethods(): Observable<PaymentMethodOption[]> {

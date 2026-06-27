@@ -128,7 +128,7 @@ export interface TransitionStageRequest {
 
 export interface ConvertLeadRequest {
   subdomain: string;
-  planId: string;
+  planId?: string;
   businessType: string;
 }
 
@@ -166,10 +166,12 @@ export interface TenantPaymentSummary {
 }
 
 export interface PaymentHealthSummary {
-  tenantsWithLivePayment: number;
-  tenantsOnSandbox: number;
-  totalTransactionsThisMonth: number;
-  totalRefundsThisMonth: number;
+  subscriptionRevenue: number;
+  commissionRevenue: number;
+  totalRevenue: number;
+  collected: number;
+  outstanding: number;
+  overdue: number;
 }
 
 export interface TenantDetail extends TenantListItem {
@@ -186,6 +188,7 @@ export interface TenantImpersonationToken {
   token: string;
   expiresAt: string;
   tenantId: string;
+  dashboardUrl?: string;
 }
 
 export interface TenantOverviewKpis {
@@ -277,6 +280,7 @@ export interface SubscriptionPlan {
   maxStaffUsers: number | null;
   maxProducts: number | null;
   tenantCount?: number;
+  isArchived?: boolean;
   featureFlags: PlanFeature[];
 }
 
@@ -347,7 +351,7 @@ export interface SubscriptionSummary {
 // ============================================================================
 
 export type InvoiceStatus = 'pending' | 'paid' | 'overdue' | 'void' | 'written_off';
-export type InvoiceType = 'subscription' | 'commission' | 'setup_fee' | 'custom';
+export type InvoiceType = 'subscription' | 'commission' | 'setup_fee' | 'custom' | 'manual';
 
 export interface BillingSummary {
   subscriptionRevenue: number;

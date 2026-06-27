@@ -239,6 +239,33 @@ export class SuperAdminApiService {
     ).pipe(catchError(() => of(null)));
   }
 
+  resetTenantUserPassword(tenantId: string, userId: string): Observable<{ tempPassword: string } | null> {
+    return this.http.post<{ tempPassword: string }>(
+      this.admin(`/tenants/${tenantId}/users/${userId}/reset-password`),
+      null,
+      { withCredentials: true },
+    ).pipe(catchError(() => of(null)));
+  }
+
+  verifyTenantDomain(tenantId: string, domain: string): Observable<{ verified: boolean; message: string } | null> {
+    return this.http.post<{ verified: boolean; message: string }>(
+      this.admin(`/tenants/${tenantId}/domains/verify`),
+      { domain },
+      { withCredentials: true },
+    ).pipe(catchError(() => of(null)));
+  }
+
+  createTenantInvoice(
+    tenantId: string,
+    req: { type: InvoiceType; amount: number; description: string; dueDate: string; notes?: string },
+  ): Observable<InvoiceListItem> {
+    return this.http.post<InvoiceListItem>(
+      this.admin(`/tenants/${tenantId}/invoices`),
+      req,
+      { withCredentials: true },
+    );
+  }
+
   // SUBSCRIPTIONS ------------------------------------------------------------
   listSubscriptions(status?: SubscriptionStatus): Observable<TenantSubscription[]> {
     let params = new HttpParams();
@@ -354,10 +381,21 @@ export class SuperAdminApiService {
   }
 
   // PLANS --------------------------------------------------------------------
-  listPlans(): Observable<SubscriptionPlan[]> {
+  listPlans(includeArchived = false): Observable<SubscriptionPlan[]> {
+    let params = new HttpParams();
+    if (includeArchived) params = params.set('includeArchived', 'true');
     return this.http.get<SubscriptionPlan[]>(this.admin('/subscription-plans'), {
+      params,
       withCredentials: true,
     });
+  }
+
+  restorePlan(id: string): Observable<SubscriptionPlan | null> {
+    return this.http.post<SubscriptionPlan>(
+      this.admin(`/subscription-plans/${id}/restore`),
+      null,
+      { withCredentials: true },
+    );
   }
 
   getPlan(id: string): Observable<SubscriptionPlan> {

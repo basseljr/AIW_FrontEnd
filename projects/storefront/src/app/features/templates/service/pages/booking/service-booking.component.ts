@@ -1006,8 +1006,11 @@ export class ServiceBookingComponent implements OnInit {
     this.submitting.set(true);
     this.bookingError.set(null);
 
-    // Convert "HH:MM" → "HH:MM:SS" (TimeSpan format the backend expects)
-    const startTimeStr = state.selectedSlot.startTime.includes(':')
+    // Ensure the time has seconds for the backend TimeSpan ("HH:MM" → "HH:MM:SS").
+    // Count colons: "17:00" has 1 → append ":00"; "17:00:00" already has 2 → leave unchanged.
+    // Appending blindly to a string that already has seconds produces "17:00:00:00",
+    // which TimeSpan.Parse reads as 17 days and overflows SQL Server's TIME column.
+    const startTimeStr = state.selectedSlot.startTime.split(':').length === 2
       ? `${state.selectedSlot.startTime}:00`
       : state.selectedSlot.startTime;
 

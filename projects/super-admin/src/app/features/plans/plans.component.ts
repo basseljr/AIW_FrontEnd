@@ -27,6 +27,7 @@ export class PlansComponent implements OnInit {
   readonly plans = signal<SubscriptionPlan[]>([]);
   readonly allFlags = signal<FeatureFlag[]>([]);
   readonly loading = signal(true);
+  readonly showArchived = signal(false);
 
   readonly showForm = signal(false);
   readonly editing = signal<SubscriptionPlan | null>(null);
@@ -37,7 +38,7 @@ export class PlansComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     forkJoin({
-      plans: this.api.listPlans(),
+      plans: this.api.listPlans(this.showArchived()),
       flags: this.api.listFeatureFlags(),
     }).subscribe({
       next: ({ plans, flags }) => {
@@ -47,6 +48,20 @@ export class PlansComponent implements OnInit {
       },
       error: () => this.loading.set(false),
     });
+  }
+
+  toggleArchivedView(): void {
+    this.showArchived.update((v) => !v);
+    this.load();
+  }
+
+  visiblePlans(): SubscriptionPlan[] {
+    return this.plans();
+  }
+
+  restore(plan: SubscriptionPlan): void {
+    if (!confirm(`Restore archived plan "${plan.name}"?`)) return;
+    this.api.restorePlan(plan.id).subscribe(() => this.load());
   }
 
   openCreate(): void {
@@ -109,6 +124,17 @@ export class PlansComponent implements OnInit {
 
   flagEnabled(key: string): boolean {
     return this.form().featureFlags.find((f) => f.flagKey === key)?.value === true;
+  }
+
+  allFlagsEnabled(): boolean {
+    const flags = this.allFlags();
+    if (flags.length === 0) return false;
+    return flags.every((f) => this.flagEnabled(f.key));
+  }
+
+  toggleAllFlags(enable: boolean): void {
+    const next: PlanFeature[] = this.allFlags().map((f) => ({ flagKey: f.key, value: enable }));
+    this.form.update((f) => ({ ...f, featureFlags: next }));
   }
 
   formatPrice(p: SubscriptionPlan, cycle: 'monthly' | 'annual'): string {

@@ -8,6 +8,7 @@ import {
   OnInit,
   PLATFORM_ID,
   ViewChild,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -95,6 +96,20 @@ type CheckoutStep = 'delivery' | 'payment';
                   </label>
                 </div>
               </div>
+
+              <!-- Branch selector (only shown when tenant has multiple branches) -->
+              @if (branches().length > 1) {
+                <div class="sf-checkout__field">
+                  <label class="sf-checkout__label" for="branchSel">{{ 'checkout.branch' | translate }} *</label>
+                  <select id="branchSel" class="sf-checkout__select" (change)="onBranchChange($any($event.target).value)">
+                    @for (b of branches(); track b.id) {
+                      <option [value]="b.id" [selected]="selectedBranchId() === b.id">
+                        {{ lang() === 'ar' ? b.nameAr : b.nameEn }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
 
               <!-- Name + Phone -->
               <div class="sf-checkout__row-2">
@@ -304,7 +319,7 @@ type CheckoutStep = 'delivery' | 'payment';
                       </div>
                     </label>
                   } @else {
-                    @for (method of paymentMethods(); track method.key) {
+                    @for (method of visiblePaymentMethods(); track method.key) {
                       <div class="sf-checkout__method-wrap">
                         <label class="sf-checkout__method-option" [class.sf-checkout__method-option--active]="selectedMethod() === method.key">
                           <input type="radio" name="payMethod" [value]="method.key" [checked]="selectedMethod() === method.key" (change)="selectedMethod.set(method.key)" />
@@ -384,13 +399,62 @@ type CheckoutStep = 'delivery' | 'payment';
                       <span>{{ 'cart.delivery_fee' | translate }}</span>
                       <span class="sf-checkout__summary-tbd">{{ 'cart.calculated_at_checkout' | translate }}</span>
                     </div>
+                    @if (couponDiscount() > 0) {
+                      <div class="sf-checkout__summary-row sf-checkout__summary-row--discount">
+                        <span>{{ 'checkout.coupon_discount' | translate }} ({{ couponCode() }})</span>
+                        <span>−{{ couponDiscount() | number: '1.3-3' }} {{ 'common.currency' | translate }}</span>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Coupon input -->
+                  <div class="sf-checkout__coupon">
+                    <label class="sf-checkout__coupon-label" for="sf-coupon-input">
+                      {{ 'checkout.coupon_label' | translate }}
+                    </label>
+                    <div class="sf-checkout__coupon-row">
+                      <input
+                        id="sf-coupon-input"
+                        class="sf-checkout__coupon-input"
+                        type="text"
+                        autocomplete="off"
+                        [placeholder]="'checkout.coupon_placeholder' | translate"
+                        [(ngModel)]="couponInput"
+                        [disabled]="applyingCoupon() || couponDiscount() > 0"
+                      />
+                      @if (couponDiscount() > 0) {
+                        <button
+                          class="sf-checkout__coupon-btn sf-checkout__coupon-btn--remove"
+                          type="button"
+                          (click)="removeCoupon()"
+                        >{{ 'checkout.coupon_remove' | translate }}</button>
+                      } @else {
+                        <button
+                          class="sf-checkout__coupon-btn"
+                          type="button"
+                          [disabled]="!couponInput.trim() || applyingCoupon()"
+                          (click)="applyCoupon()"
+                        >
+                          @if (applyingCoupon()) {
+                            <span class="sf-checkout__spinner" aria-hidden="true"></span>
+                          } @else {
+                            {{ 'checkout.coupon_apply' | translate }}
+                          }
+                        </button>
+                      }
+                    </div>
+                    @if (couponMessage()) {
+                      <p class="sf-checkout__coupon-msg" [class.sf-checkout__coupon-msg--ok]="couponDiscount() > 0" [class.sf-checkout__coupon-msg--err]="couponDiscount() === 0" role="status">
+                        {{ couponMessage() }}
+                      </p>
+                    }
                   </div>
 
                   <div class="sf-checkout__summary-divider"></div>
 
                   <div class="sf-checkout__summary-total">
                     <span>{{ 'cart.total' | translate }}</span>
-                    <span>{{ cartTotal() | number: '1.3-3' }} {{ 'common.currency' | translate }}</span>
+                    <span>{{ summaryTotal() | number: '1.3-3' }} {{ 'common.currency' | translate }}</span>
                   </div>
 
                   <button
@@ -730,6 +794,43 @@ type CheckoutStep = 'delivery' | 'payment';
     .sf-checkout__summary-tbd { font-size: 0.8125rem; font-style: italic; }
     .sf-checkout__summary-divider { block-size: 1px; background: var(--color-outline-variant, #d6c4ad); }
     .sf-checkout__summary-total { display: flex; justify-content: space-between; font-size: 1.125rem; font-weight: 900; color: var(--color-primary, #805600); }
+    .sf-checkout__summary-row--discount { color: #15803d; font-weight: 700; }
+
+    .sf-checkout__coupon { display: flex; flex-direction: column; gap: 0.375rem; padding-block: 0.625rem; }
+    .sf-checkout__coupon-label { font-size: 0.8125rem; font-weight: 600; color: var(--color-on-surface-variant, #514534); }
+    .sf-checkout__coupon-row { display: flex; gap: 0.5rem; }
+    .sf-checkout__coupon-input {
+      flex: 1;
+      padding-block: 0.5rem; padding-inline: 0.75rem;
+      border: 1px solid var(--color-outline-variant, #d6c4ad);
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      font-family: inherit;
+      background: var(--color-surface, #fff);
+      color: var(--color-on-surface, #1e1b17);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .sf-checkout__coupon-input:focus { outline: 2px solid var(--color-primary-container, #f2a922); outline-offset: 1px; }
+    .sf-checkout__coupon-input:disabled { opacity: 0.7; cursor: not-allowed; }
+    .sf-checkout__coupon-btn {
+      padding-inline: 1rem;
+      background: var(--color-primary, #805600);
+      color: #fff;
+      border: none;
+      border-radius: 0.5rem;
+      font-weight: 700;
+      font-size: 0.8125rem;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-inline-size: 5rem;
+    }
+    .sf-checkout__coupon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .sf-checkout__coupon-btn--remove { background: transparent; color: var(--color-error, #b91c1c); border: 1px solid var(--color-error, #b91c1c); }
+    .sf-checkout__coupon-msg { margin: 0; font-size: 0.75rem; }
+    .sf-checkout__coupon-msg--ok { color: #15803d; }
+    .sf-checkout__coupon-msg--err { color: #b91c1c; }
 
     .sf-checkout__place-order-btn {
       display: flex;
@@ -897,7 +998,25 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly paymentFailedBanner = signal(false);
   readonly redirectingToPayment = signal(false);
 
-  private defaultBranch: StorefrontBranch | null = null;
+  // Coupon state — sourced from CartService so it survives cart↔checkout navigation
+  readonly couponDiscount = this.cartService.couponDiscount;
+  readonly couponCode = this.cartService.couponCode;
+  readonly applyingCoupon = signal(false);
+  readonly couponMessage = signal<string | null>(null);
+  couponInput = '';
+
+  readonly summaryTotal = computed(() => Math.max(0, this.cartTotal() - this.couponDiscount()));
+
+  readonly visiblePaymentMethods = computed(() => {
+    const supportsApplePay = this.isApplePaySupported();
+    return this.paymentMethods().filter((m) => {
+      if (m.key === 'apple_pay') return supportsApplePay;
+      return true;
+    });
+  });
+
+  readonly branches = signal<StorefrontBranch[]>([]);
+  readonly selectedBranchId = signal<string | null>(null);
 
   form: CheckoutDeliveryDetails = {
     orderType: 'delivery',
@@ -934,8 +1053,9 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.checkoutService.getBranches().subscribe((branches) => {
+      this.branches.set(branches);
       if (branches.length > 0) {
-        this.defaultBranch = branches[0];
+        this.selectedBranchId.set(branches[0].id);
         this.loadZonesForBranch(branches[0].id);
       }
       this.cdr.markForCheck();
@@ -1025,7 +1145,7 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     this.checkoutService.setCheckoutDetails({
       cartId: this.cartId(),
       orderType: this.form.orderType,
-      branchId: this.defaultBranch?.id ?? '',
+      branchId: this.selectedBranchId() ?? undefined,
       deliveryZoneId: this.form.orderType === 'delivery' ? this.selectedZoneId() : null,
       deliveryAddress,
       customerEmail: this.form.email || undefined,
@@ -1038,6 +1158,15 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
           this.cdr.markForCheck();
           return;
         }
+        if ('code' in res && res.code === 'CART_EXPIRED') {
+          this.detailsError.set('checkout.session_expired');
+          this.cdr.markForCheck();
+          setTimeout(() => {
+            const lang = this.lang();
+            this.router.navigate([`/${lang}/cart`]);
+          }, 2000);
+          return;
+        }
         if (this.mapInstance) {
           this.mapInstance.remove();
           this.mapInstance = null;
@@ -1048,9 +1177,55 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  onBranchChange(branchId: string): void {
+    this.selectedBranchId.set(branchId);
+    this.loadZonesForBranch(branchId);
+  }
+
   itemLineTotal(item: ReturnType<typeof this.cartService.items>[number]): number {
     const modTotal = (item.selectedModifiers ?? []).reduce((s, m) => s + m.price, 0);
     return (item.price + modTotal) * item.quantity;
+  }
+
+  applyCoupon(): void {
+    const code = this.couponInput.trim();
+    if (!code || this.applyingCoupon()) return;
+    this.applyingCoupon.set(true);
+    this.couponMessage.set(null);
+
+    this.cartService.applyCoupon(code).subscribe((res) => {
+      this.applyingCoupon.set(false);
+      if (res.success) {
+        this.couponMessage.set(null);
+      } else {
+        this.couponMessage.set(res.message);
+      }
+      this.cdr.markForCheck();
+    });
+  }
+
+  removeCoupon(): void {
+    this.cartService.removeCoupon();
+    this.couponMessage.set(null);
+    this.couponInput = '';
+  }
+
+  private isApplePaySupported(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    try {
+      const w = window as unknown as {
+        ApplePaySession?: { canMakePayments?: () => boolean };
+      };
+      const ua = window.navigator.userAgent || '';
+      const isSafari = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(ua);
+      if (!isSafari) return false;
+      if (!w.ApplePaySession || typeof w.ApplePaySession.canMakePayments !== 'function') {
+        return false;
+      }
+      return !!w.ApplePaySession.canMakePayments();
+    } catch {
+      return false;
+    }
   }
 
   placeOrder(): void {
@@ -1074,7 +1249,7 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.checkoutService.initiatePayment({
       cartId: this.cartId(),
-      branchId: this.defaultBranch?.id ?? '',
+      branchId: this.selectedBranchId() ?? undefined,
       orderType: this.form.orderType,
       deliveryZoneId: this.form.orderType === 'delivery' ? this.selectedZoneId() : null,
       deliveryAddress,
@@ -1082,8 +1257,9 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
       customerPhone: this.form.phone,
       customerEmail: this.form.email || undefined,
       notes: this.form.orderNotes || undefined,
+      couponCode: this.couponCode() ?? undefined,
       providerKey: this.selectedMethod(),
-      successUrl: `${origin}/${lang}/order-confirmation/`,
+      successUrl: `${origin}/${lang}/order-confirmation`,
       failUrl: `${origin}/${lang}/checkout?payment=failed`,
       webhookUrl: '',
       language: lang,
@@ -1091,13 +1267,12 @@ export class CheckoutPageComponent implements OnInit, AfterViewInit, OnDestroy {
       next: (res) => {
         this.placingOrder.set(false);
         if (res.paymentUrl) {
+          this.cartService.clear();
           this.redirectingToPayment.set(true);
           this.cdr.markForCheck();
-          setTimeout(() => {
-            if (isPlatformBrowser(this.platformId)) {
-              window.location.href = res.paymentUrl!;
-            }
-          }, 1000);
+          if (isPlatformBrowser(this.platformId)) {
+            window.location.href = res.paymentUrl;
+          }
         } else {
           this.cartService.clear();
           this.router.navigate(['/', lang, 'order-confirmation', res.order.id]);

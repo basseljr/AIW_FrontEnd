@@ -1,21 +1,25 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   inject,
+  signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { LanguageToggleService } from '@shared/i18n';
 import { EmptyStateComponent, SkeletonComponent } from '@shared/ui';
 import { CartService } from '../../core/services/cart.service';
+import { TenantConfigService } from '../../core/services/tenant-config.service';
 
 @Component({
   selector: 'sf-cart-page',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, TranslateModule, EmptyStateComponent, SkeletonComponent],
+  imports: [RouterLink, DecimalPipe, FormsModule, TranslateModule, EmptyStateComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sf-cart">
@@ -49,7 +53,7 @@ import { CartService } from '../../core/services/cart.service';
             [description]="'cart.empty_subtitle' | translate"
           />
           <div class="sf-cart__empty-cta">
-            <a class="sf-cart__cta-btn" [routerLink]="['/', lang(), 'menu']">
+            <a class="sf-cart__cta-btn" [routerLink]="['/', lang(), shopRoute()]">
               {{ 'cart.start_shopping' | translate }}
             </a>
           </div>
@@ -153,13 +157,19 @@ import { CartService } from '../../core/services/cart.service';
                     <span>{{ 'cart.delivery_fee' | translate }}</span>
                     <span class="sf-cart__summary-tbd">{{ 'cart.calculated_at_checkout' | translate }}</span>
                   </div>
+                  @if (couponDiscount() > 0) {
+                    <div class="sf-cart__summary-row sf-cart__summary-row--discount">
+                      <span>{{ 'cart.discount' | translate }} ({{ couponCode() }})</span>
+                      <span>−{{ couponDiscount() | number: '1.3-3' }} {{ 'common.currency' | translate }}</span>
+                    </div>
+                  }
                 </div>
 
                 <div class="sf-cart__summary-divider"></div>
 
                 <div class="sf-cart__summary-total">
                   <span>{{ 'cart.total' | translate }}</span>
-                  <span>{{ total() | number: '1.3-3' }} {{ 'common.currency' | translate }}</span>
+                  <span>{{ totalAfterDiscount() | number: '1.3-3' }} {{ 'common.currency' | translate }}</span>
                 </div>
 
                 <!-- Coupon code -->
@@ -170,10 +180,35 @@ import { CartService } from '../../core/services/cart.service';
                       id="coupon"
                       class="sf-cart__coupon-input"
                       type="text"
+                      autocomplete="off"
                       [placeholder]="'cart.promo_code_placeholder' | translate"
+                      [(ngModel)]="couponInput"
+                      [disabled]="applyingCoupon() || couponDiscount() > 0"
                     />
-                    <button class="sf-cart__coupon-btn" type="button">{{ 'cart.apply' | translate }}</button>
+                    @if (couponDiscount() > 0) {
+                      <button class="sf-cart__coupon-btn sf-cart__coupon-btn--remove" type="button" (click)="removeCoupon()">
+                        {{ 'cart.remove' | translate }}
+                      </button>
+                    } @else {
+                      <button
+                        class="sf-cart__coupon-btn"
+                        type="button"
+                        [disabled]="!couponInput.trim() || applyingCoupon()"
+                        (click)="applyCoupon()"
+                      >
+                        @if (applyingCoupon()) {
+                          <span class="sf-cart__coupon-spinner" aria-hidden="true"></span>
+                        } @else {
+                          {{ 'cart.apply' | translate }}
+                        }
+                      </button>
+                    }
                   </div>
+                  @if (couponError()) {
+                    <p class="sf-cart__coupon-err" role="status">{{ couponError() }}</p>
+                  } @else if (couponDiscount() > 0) {
+                    <p class="sf-cart__coupon-ok" role="status">{{ 'cart.coupon_applied' | translate }}</p>
+                  }
                 </div>
 
                 <a
@@ -493,6 +528,23 @@ import { CartService } from '../../core/services/cart.service';
       transition: background-color 0.15s;
     }
     .sf-cart__coupon-btn:hover { background: var(--color-primary-container, #f2a922); color: var(--color-on-primary-container, #634100); border-color: var(--color-primary-container, #f2a922); }
+    .sf-cart__coupon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .sf-cart__coupon-btn--remove { background: transparent; border-color: #fecaca; color: var(--color-error, #b91c1c); }
+    .sf-cart__coupon-btn--remove:hover { background: #fef2f2; color: var(--color-error, #b91c1c); border-color: #fecaca; }
+    .sf-cart__coupon-input:disabled { opacity: 0.7; cursor: not-allowed; }
+    .sf-cart__coupon-spinner {
+      display: inline-block;
+      inline-size: 1rem;
+      block-size: 1rem;
+      border: 2px solid rgba(128,86,0,0.2);
+      border-block-start-color: var(--color-primary, #805600);
+      border-radius: 50%;
+      animation: sf-cart-spin 0.7s linear infinite;
+    }
+    @keyframes sf-cart-spin { to { transform: rotate(360deg); } }
+    .sf-cart__coupon-err { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--color-error, #b91c1c); }
+    .sf-cart__coupon-ok { margin: 0.5rem 0 0; font-size: 0.75rem; color: #15803d; }
+    .sf-cart__summary-row--discount { color: #15803d; font-weight: 700; }
 
     .sf-cart__checkout-btn {
       display: flex;
@@ -545,12 +597,27 @@ import { CartService } from '../../core/services/cart.service';
 export class CartPageComponent {
   private readonly cartService = inject(CartService);
   private readonly langToggle = inject(LanguageToggleService);
+  private readonly tenantConfig = inject(TenantConfigService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly lang = this.langToggle.current;
+  readonly shopRoute = computed(() => {
+    const bt = this.tenantConfig.config()?.businessType;
+    if (bt === 'retail') return 'shop';
+    if (bt === 'service') return 'services';
+    return 'menu';
+  });
   readonly items = this.cartService.items;
   readonly count = this.cartService.count;
   readonly total = this.cartService.total;
   readonly loading = this.cartService.loading;
+  readonly couponCode = this.cartService.couponCode;
+  readonly couponDiscount = this.cartService.couponDiscount;
+  readonly totalAfterDiscount = this.cartService.totalAfterDiscount;
+
+  readonly applyingCoupon = signal(false);
+  readonly couponError = signal<string | null>(null);
+  couponInput = '';
 
   lineTotal(item: ReturnType<typeof this.cartService.items>[number]): number {
     const modTotal = (item.selectedModifiers ?? []).reduce((s, m) => s + m.price, 0);
@@ -563,5 +630,29 @@ export class CartPageComponent {
 
   updateQty(itemId: string, qty: number, variantId?: string): void {
     this.cartService.updateQuantity(itemId, qty, variantId);
+  }
+
+  applyCoupon(): void {
+    const code = this.couponInput.trim();
+    if (!code || this.applyingCoupon()) return;
+    this.applyingCoupon.set(true);
+    this.couponError.set(null);
+
+    this.cartService.applyCoupon(code).subscribe((result) => {
+      this.applyingCoupon.set(false);
+      if (result.success) {
+        this.couponInput = result.couponCode ?? '';
+        this.couponError.set(null);
+      } else {
+        this.couponError.set(result.message ?? 'cart.coupon_invalid');
+      }
+      this.cdr.markForCheck();
+    });
+  }
+
+  removeCoupon(): void {
+    this.cartService.removeCoupon();
+    this.couponInput = '';
+    this.couponError.set(null);
   }
 }

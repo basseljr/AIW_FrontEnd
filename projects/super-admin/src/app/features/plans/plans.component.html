@@ -4,9 +4,15 @@
       <h1>{{ 'plans.title' | translate }}</h1>
       <p>{{ 'plans.subtitle' | translate }}</p>
     </div>
-    <button class="sa-btn sa-btn--primary" type="button" (click)="openCreate()">
-      + {{ 'plans.create' | translate }}
-    </button>
+    <div class="sa-plans__header-actions">
+      <label class="sa-plans__archive-toggle">
+        <input type="checkbox" [checked]="showArchived()" (change)="toggleArchivedView()" />
+        {{ 'plans.show_archived' | translate }}
+      </label>
+      <button class="sa-btn sa-btn--primary" type="button" (click)="openCreate()">
+        + {{ 'plans.create' | translate }}
+      </button>
+    </div>
   </div>
 
   @if (loading()) {
@@ -27,12 +33,15 @@
         </thead>
         <tbody>
           @for (p of plans(); track p.id) {
-            <tr>
+            <tr [class.sa-plans__row--archived]="p.isArchived">
               <td>
                 <div class="sa-plans__name">
                   {{ p.name }}
                   @if (p.isHighlighted) {
                     <span class="sa-badge sa-badge--accent">★ Popular</span>
+                  }
+                  @if (p.isArchived) {
+                    <span class="sa-badge sa-badge--neutral">{{ 'plans.archived_badge' | translate }}</span>
                   }
                 </div>
                 @if (p.description) {
@@ -51,12 +60,18 @@
                 </span>
               </td>
               <td>
-                <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="openEdit(p)">
-                  {{ 'plans.actions.edit' | translate }}
-                </button>
-                <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="archive(p)">
-                  {{ 'plans.actions.archive' | translate }}
-                </button>
+                @if (p.isArchived) {
+                  <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="restore(p)">
+                    {{ 'plans.actions.restore' | translate }}
+                  </button>
+                } @else {
+                  <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="openEdit(p)">
+                    {{ 'plans.actions.edit' | translate }}
+                  </button>
+                  <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="archive(p)">
+                    {{ 'plans.actions.archive' | translate }}
+                  </button>
+                }
               </td>
             </tr>
           } @empty {
@@ -153,6 +168,17 @@
 
         <fieldset class="sa-plans__flags">
           <legend>{{ 'plans.form.flags' | translate }}</legend>
+          @if (allFlags().length > 0) {
+            <label class="sa-plans__flag sa-plans__flag--select-all">
+              <input type="checkbox"
+                [checked]="allFlagsEnabled()"
+                (change)="toggleAllFlags($any($event.target).checked)" />
+              <div>
+                <span class="sa-plans__flag-key">{{ 'plans.form.select_all' | translate }}</span>
+                <span class="sa-plans__flag-desc">{{ 'plans.form.select_all_hint' | translate }}</span>
+              </div>
+            </label>
+          }
           @for (f of allFlags(); track f.key) {
             <label class="sa-plans__flag">
               <input type="checkbox" [checked]="flagEnabled(f.key)"

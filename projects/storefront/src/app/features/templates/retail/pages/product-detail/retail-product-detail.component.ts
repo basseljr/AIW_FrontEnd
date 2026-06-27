@@ -286,7 +286,7 @@ export class RetailProductDetailComponent implements OnInit {
     const it = this.item();
     if (!it) return false;
     if (it.hasVariants) return !!this.selectedVariantId();
-    return it.isAvailable;
+    return it.isAvailable !== false;
   });
 
   ngOnInit(): void {

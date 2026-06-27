@@ -488,7 +488,8 @@ export class OrderConfirmationComponent implements OnInit {
 
   ngOnInit(): void {
     const orderId = this.route.snapshot.paramMap.get('orderId') ?? '';
-    const ref = this.route.snapshot.queryParamMap.get('ref');
+    const ref = this.route.snapshot.queryParamMap.get('paymentId')
+      ?? this.route.snapshot.queryParamMap.get('ref');
 
     if (ref) {
       this.verifying.set(true);

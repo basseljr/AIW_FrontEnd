@@ -88,7 +88,7 @@ import { RetailProductCardComponent } from '../../components/product-card/retail
           </div>
           <div class="sf-retail-cats__grid">
             @for (cat of categories(); track cat.id) {
-              <a class="sf-retail-cats__card" [routerLink]="['/', lang(), 'shop', cat.slug]">
+              <a class="sf-retail-cats__card" [routerLink]="['/', lang(), 'shop', cat.id]">
                 <span class="sf-retail-cats__name">{{ lang() === 'ar' ? cat.nameAr : cat.nameEn }}</span>
               </a>
             }

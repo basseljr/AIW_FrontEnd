@@ -14,13 +14,17 @@
         <span class="sa-badge sa-badge--neutral">{{ stageLabels[l.status] | translate }}</span>
       </div>
       <div class="sa-lead-detail__actions">
-        <button class="sa-btn sa-btn--secondary" type="button">
-          {{ 'lead.schedule_demo' | translate }}
-        </button>
-        @if (l.status !== 'live' && l.status !== 'lost') {
+        @if (nextStage(); as ns) {
+          <button class="sa-btn sa-btn--secondary" type="button" (click)="transition(ns)">
+            {{ nextStageLabel()! | translate }}
+          </button>
+        }
+        @if (l.status === 'approved') {
           <button class="sa-btn sa-btn--primary" type="button" (click)="markWon()">
             {{ 'lead.mark_won' | translate }}
           </button>
+        }
+        @if (l.status !== 'live' && l.status !== 'lost') {
           <button class="sa-btn sa-btn--danger" type="button" (click)="markLost()">
             {{ 'lead.mark_lost' | translate }}
           </button>
@@ -129,9 +133,9 @@
         <select class="sa-input sa-input--select"
           [ngModel]="convertPlanId()" (ngModelChange)="convertPlanId.set($event)">
           <option value="">{{ 'lead.convert.choose_plan' | translate }}</option>
-          <option value="starter">Starter</option>
-          <option value="growth">Growth</option>
-          <option value="professional">Professional</option>
+          @for (p of plans(); track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
         </select>
       </div>
       <div class="sa-lead-detail__field">
@@ -145,7 +149,7 @@
         <button
           class="sa-btn sa-btn--primary"
           type="button"
-          [disabled]="converting() || !convertSubdomain() || !convertPlanId()"
+          [disabled]="converting() || !convertSubdomain()"
           (click)="confirmConvert()"
         >
           {{ converting() ? ('lead.converting' | translate) : ('lead.convert' | translate) }}

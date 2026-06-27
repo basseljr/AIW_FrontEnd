@@ -121,4 +121,15 @@ describe('MenuComponent', () => {
     fixture.componentInstance.toggleModifier('mg1', false);
     expect(fixture.componentInstance.itemForm().modifierGroupIds).not.toContain('mg1');
   }));
+
+  it('renders bulk upload button and openBulkUpload toggles the dialog signal', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+    const btn = fixture.nativeElement.querySelector('[data-testid="db-menu-bulk-upload"]');
+    expect(btn).toBeTruthy();
+    fixture.componentInstance.openBulkUpload();
+    expect(fixture.componentInstance.showBulkUpload()).toBeTrue();
+  }));
 });

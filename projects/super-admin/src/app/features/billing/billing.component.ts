@@ -12,6 +12,7 @@ import {
   InvoiceType,
   PastDueTenant,
   PaymentHealthSummary,
+  TenantListItem,
 } from '../../core/models/super-admin-api.models';
 
 @Component({
@@ -43,6 +44,14 @@ export class BillingComponent implements OnInit {
   readonly newLineItems = signal<{ description: string; quantity: number; unitPrice: number }[]>([
     { description: '', quantity: 1, unitPrice: 0 },
   ]);
+  readonly creatingInvoice = signal(false);
+  readonly createInvoiceError = signal<string | null>(null);
+  readonly toast = signal<{ message: string; kind: 'success' | 'danger' } | null>(null);
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly tenantOptions = signal<TenantListItem[]>([]);
+  readonly tenantQuery = signal('');
+  readonly showTenantDropdown = signal(false);
 
   ngOnInit(): void {
     this.load();
@@ -53,6 +62,7 @@ export class BillingComponent implements OnInit {
     this.api.getBillingSummary().subscribe((s) => this.summary.set(s));
     this.api.listPastDueTenants().subscribe((p) => this.pastDue.set(p));
     this.api.getPaymentHealth().subscribe((ph) => this.paymentHealth.set(ph));
+    this.api.listTenants().subscribe((t) => this.tenantOptions.set(t));
     this.api.listInvoices().subscribe({
       next: (res) => {
         this.invoices.set(res);
@@ -60,6 +70,36 @@ export class BillingComponent implements OnInit {
       },
       error: () => this.loading.set(false),
     });
+  }
+
+  filteredTenantOptions(): TenantListItem[] {
+    const q = this.tenantQuery().trim().toLowerCase();
+    const list = this.tenantOptions();
+    if (!q) return list.slice(0, 50);
+    return list
+      .filter((t) =>
+        `${t.businessNameEn} ${t.businessNameAr ?? ''} ${t.slug}`.toLowerCase().includes(q),
+      )
+      .slice(0, 50);
+  }
+
+  selectTenantOption(t: TenantListItem): void {
+    this.newTenantId.set(t.id);
+    this.tenantQuery.set(`${t.businessNameEn} (${t.slug})`);
+    this.showTenantDropdown.set(false);
+  }
+
+  onTenantQueryChange(value: string): void {
+    this.tenantQuery.set(value);
+    this.newTenantId.set('');
+    this.showTenantDropdown.set(true);
+  }
+
+  selectedTenantLabel(): string {
+    const id = this.newTenantId();
+    if (!id) return '';
+    const t = this.tenantOptions().find((x) => x.id === id);
+    return t ? `${t.businessNameEn} (${t.slug})` : '';
   }
 
   applyFilters(): void {
@@ -125,22 +165,55 @@ export class BillingComponent implements OnInit {
   }
 
   createInvoice(): void {
-    if (!this.newTenantId() || !this.newDueDate()) return;
+    const tenantId = this.newTenantId().trim();
+    const dueDate = this.newDueDate().trim();
+    const items = this.newLineItems().filter((i) => i.description.trim() && i.unitPrice > 0);
+
+    if (!tenantId || !dueDate || items.length === 0) {
+      this.createInvoiceError.set('billing.form.validation_error');
+      return;
+    }
+
+    this.createInvoiceError.set(null);
+    this.creatingInvoice.set(true);
     this.api
       .createInvoice({
-        tenantId: this.newTenantId(),
+        tenantId,
         type: this.newType(),
-        lineItems: this.newLineItems(),
+        lineItems: items,
         taxAmount: Number(this.newTaxAmount() || 0),
-        dueDate: this.newDueDate(),
+        dueDate,
       })
-      .subscribe(() => {
-        this.showCreate.set(false);
-        this.newLineItems.set([{ description: '', quantity: 1, unitPrice: 0 }]);
-        this.newTenantId.set('');
-        this.newDueDate.set('');
-        this.newTaxAmount.set(0);
-        this.load();
+      .subscribe({
+        next: () => {
+          this.creatingInvoice.set(false);
+          this.showCreate.set(false);
+          this.newLineItems.set([{ description: '', quantity: 1, unitPrice: 0 }]);
+          this.newTenantId.set('');
+          this.tenantQuery.set('');
+          this.newDueDate.set('');
+          this.newTaxAmount.set(0);
+          this.showToast('billing.form.created_success', 'success');
+          this.load();
+        },
+        error: () => {
+          this.creatingInvoice.set(false);
+          this.createInvoiceError.set('billing.form.server_error');
+        },
       });
+  }
+
+  dismissToast(): void {
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.toast.set(null);
+  }
+
+  private showToast(message: string, kind: 'success' | 'danger'): void {
+    this.toast.set({ message, kind });
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toast.set(null), 4000);
   }
 }

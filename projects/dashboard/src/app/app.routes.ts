@@ -123,6 +123,11 @@ export const routes: Routes = [
           import('./features/payments/payments.component').then((m) => m.PaymentsComponent),
       },
       {
+        path: 'tables',
+        loadComponent: () =>
+          import('./features/tables/tables.component').then((m) => m.TablesComponent),
+      },
+      {
         path: 'reservations',
         loadComponent: () =>
           import('./features/reservations/reservations.component').then(
@@ -144,10 +149,22 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'reviews',
+        loadComponent: () =>
+          import('./features/reviews/reviews.component').then((m) => m.ReviewsComponent),
+      },
+      {
         path: 'invoices',
         loadComponent: () =>
           import('./features/invoices/invoices.component').then(
             (m) => m.InvoicesComponent,
+          ),
+      },
+      {
+        path: 'menu/schedule',
+        loadComponent: () =>
+          import('./features/menu/schedule/menu-schedule.component').then(
+            (m) => m.MenuScheduleComponent,
           ),
       },
       {

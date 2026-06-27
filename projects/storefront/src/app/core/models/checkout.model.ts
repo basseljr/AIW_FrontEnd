@@ -55,7 +55,7 @@ export interface PaymentMethodOption {
 export interface SetCheckoutDetailsPayload {
   cartId: string | null;
   orderType: OrderType;
-  branchId: string;
+  branchId?: string;
   deliveryZoneId: string | null;
   deliveryAddress: CheckoutAddress | null;
   customerEmail?: string;
@@ -64,7 +64,7 @@ export interface SetCheckoutDetailsPayload {
 
 export interface CheckoutPayload {
   cartId: string | null;
-  branchId: string;
+  branchId?: string;
   orderType: OrderType;
   deliveryZoneId: string | null;
   deliveryAddress?: CheckoutAddress;

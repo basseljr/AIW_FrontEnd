@@ -9,10 +9,12 @@ import { PaymentHealthSummary } from '../../core/models/super-admin-api.models';
 import { TestTranslateLoader } from '../../testing/test-translate-loader';
 
 const makePaymentHealth = (o: Partial<PaymentHealthSummary> = {}): PaymentHealthSummary => ({
-  tenantsWithLivePayment: 5,
-  tenantsOnSandbox: 3,
-  totalTransactionsThisMonth: 120,
-  totalRefundsThisMonth: 4,
+  subscriptionRevenue: 1200,
+  commissionRevenue: 300,
+  totalRevenue: 1500,
+  collected: 1100,
+  outstanding: 350,
+  overdue: 50,
   ...o,
 });
 
@@ -54,6 +56,7 @@ describe('BillingComponent', () => {
     } else {
       healthReq.error(new ProgressEvent('error'));
     }
+    httpMock.expectOne('/api/v1/admin/tenants').flush([]);
     httpMock.expectOne('/api/v1/admin/invoices').flush([]);
   }
 
@@ -77,22 +80,23 @@ describe('BillingComponent', () => {
     expect(healthReq.request.method).toBe('GET');
     expect(healthReq.request.withCredentials).toBeTrue();
     healthReq.flush(makePaymentHealth());
+    httpMock.expectOne('/api/v1/admin/tenants').flush([]);
     httpMock.expectOne('/api/v1/admin/invoices').flush([]);
   });
 
   it('should show payment health cards when data is loaded', () => {
     const fixture = TestBed.createComponent(BillingComponent);
     fixture.detectChanges();
-    flushInitialRequests(makePaymentHealth({ tenantsWithLivePayment: 7, tenantsOnSandbox: 2 }));
+    flushInitialRequests(makePaymentHealth({ subscriptionRevenue: 9000, collected: 4200 }));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.paymentHealth()).toBeTruthy();
-    expect(fixture.componentInstance.paymentHealth()?.tenantsWithLivePayment).toBe(7);
-    expect(fixture.componentInstance.paymentHealth()?.tenantsOnSandbox).toBe(2);
+    expect(fixture.componentInstance.paymentHealth()?.subscriptionRevenue).toBe(9000);
+    expect(fixture.componentInstance.paymentHealth()?.collected).toBe(4200);
 
     const el: HTMLElement = fixture.nativeElement;
     const statCards = el.querySelectorAll('.sa-stat-card:not(.sa-stat-card--skeleton)');
-    expect(statCards.length).toBe(4);
+    expect(statCards.length).toBe(6);
   });
 
   it('should show skeleton cards when paymentHealth is null', () => {
@@ -110,10 +114,11 @@ describe('BillingComponent', () => {
     expect(fixture.componentInstance.paymentHealth()).toBeNull();
     const el: HTMLElement = fixture.nativeElement;
     const skeletonCards = el.querySelectorAll('.sa-stat-card--skeleton');
-    expect(skeletonCards.length).toBe(4);
+    expect(skeletonCards.length).toBe(6);
 
     // Clean up remaining requests
     httpMock.expectOne('/api/v1/admin/billing/payment-health').flush(makePaymentHealth());
+    httpMock.expectOne('/api/v1/admin/tenants').flush([]);
     httpMock.expectOne('/api/v1/admin/invoices').flush([]);
   });
 });

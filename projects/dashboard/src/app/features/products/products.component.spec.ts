@@ -83,4 +83,15 @@ describe('ProductsComponent', () => {
     fixture.componentInstance.closeForm();
     expect(fixture.componentInstance.showForm()).toBeFalse();
   }));
+
+  it('renders bulk upload button and openBulkUpload toggles the dialog signal', fakeAsync(() => {
+    const { fixture } = buildFixture();
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+    const btn = fixture.nativeElement.querySelector('[data-testid="db-prods-bulk-upload"]');
+    expect(btn).toBeTruthy();
+    fixture.componentInstance.openBulkUpload();
+    expect(fixture.componentInstance.showBulkUpload()).toBeTrue();
+  }));
 });

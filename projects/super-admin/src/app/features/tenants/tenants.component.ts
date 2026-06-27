@@ -114,13 +114,21 @@ export class TenantsComponent implements OnInit {
   impersonate(tenant: TenantListItem, event: Event): void {
     event.preventDefault();
     event.stopPropagation();
+
+    const newTab = window.open('', '_blank');
+
     this.api.impersonateTenant(tenant.id).subscribe({
       next: (res) => {
-        // Open tenant dashboard in new tab with token. In a real deployment, the
-        // dashboard SPA accepts the impersonation token via a fragment param.
-        const url = `/dashboard?impersonate=${encodeURIComponent(res.token)}`;
-        window.open(url, '_blank', 'noopener');
+        const url = res.dashboardUrl?.trim()
+          ? res.dashboardUrl
+          : `/dashboard?impersonate=${encodeURIComponent(res.token)}`;
+        if (newTab && !newTab.closed) {
+          newTab.location.href = url;
+        } else {
+          window.open(url, '_blank');
+        }
       },
+      error: () => newTab?.close(),
     });
   }
 }

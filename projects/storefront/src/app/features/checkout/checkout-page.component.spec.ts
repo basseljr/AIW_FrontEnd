@@ -3,7 +3,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { PLATFORM_ID, signal } from '@angular/core';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { CheckoutPageComponent } from './checkout-page.component';
@@ -127,7 +127,7 @@ describe('CheckoutPageComponent', () => {
     expect(component.step()).toBe('payment');
   });
 
-  it('shows redirect overlay when placeOrder() returns paymentUrl', fakeAsync(() => {
+  it('shows redirect overlay when placeOrder() returns paymentUrl', async () => {
     const checkoutSvcSpy = jasmine.createSpyObj('CheckoutService', [
       'getBranches', 'getDeliveryZones', 'setCheckoutDetails', 'getPaymentMethods', 'initiatePayment',
     ]);
@@ -141,8 +141,8 @@ describe('CheckoutPageComponent', () => {
       order: { id: 'o1', orderNumber: 'ORD-001', status: 'new', totalAmount: 5, currency: 'KWD', paymentMethod: 'knet', paymentStatus: 'pending' },
     }));
 
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
+    await TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
       imports: [
         CheckoutPageComponent,
         RouterTestingModule,
@@ -168,8 +168,103 @@ describe('CheckoutPageComponent', () => {
     c.placeOrder();
 
     expect(c.redirectingToPayment()).toBeTrue();
-    tick(1000);
+  });
+
+  it('goToPayment shows session_expired error and stays on delivery step when cart expired', fakeAsync(() => {
+    const checkoutSvcSpy = jasmine.createSpyObj('CheckoutService', [
+      'getBranches', 'getDeliveryZones', 'setCheckoutDetails', 'getPaymentMethods', 'initiatePayment',
+    ]);
+    checkoutSvcSpy.getBranches.and.returnValue(of([{ id: 'b1', nameEn: 'Main', nameAr: 'الرئيسي' }]));
+    checkoutSvcSpy.getDeliveryZones.and.returnValue(of([]));
+    checkoutSvcSpy.getPaymentMethods.and.returnValue(of([]));
+    checkoutSvcSpy.setCheckoutDetails.and.returnValue(of({ code: 'CART_EXPIRED' }));
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [
+        CheckoutPageComponent,
+        RouterTestingModule,
+        HttpClientTestingModule,
+        TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeTranslateLoader } }),
+      ],
+      providers: [
+        CartService,
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: API_BASE_URL, useValue: 'http://localhost' },
+        { provide: LanguageToggleService, useValue: mockLangToggle },
+        { provide: CheckoutService, useValue: checkoutSvcSpy },
+        { provide: ActivatedRoute, useValue: createRoute() },
+      ],
+    }).compileComponents();
+
+    const f = TestBed.createComponent(CheckoutPageComponent);
+    const c = f.componentInstance;
+    const navigateSpy = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
+    f.detectChanges();
+
+    c.form.fullName = 'Ahmed';
+    c.form.phone = '12345678';
+    c.form.email = 'a@b.com';
+    c.form.block = '5';
+    c.form.street = '12';
+    c.form.area = 'Salmiya';
+    c.selectedZoneId.set('z1');
+
+    c.goToPayment();
+
+    expect(c.step()).toBe('delivery');
+    expect(c.detailsError()).toBe('checkout.session_expired');
+
+    tick(2000);
+    expect(navigateSpy).toHaveBeenCalledWith(['/en/cart']);
   }));
+
+  it('auto-selects single branch and sets selectedBranchId without showing dropdown', async () => {
+    expect(component.selectedBranchId()).toBe('b1');
+    expect(component.branches().length).toBe(1);
+    const select = fixture.nativeElement.querySelector('#branchSel');
+    expect(select).toBeNull();
+  });
+
+  it('shows branch dropdown when multiple branches are returned', async () => {
+    const checkoutSvcSpy = jasmine.createSpyObj('CheckoutService', [
+      'getBranches', 'getDeliveryZones', 'setCheckoutDetails', 'getPaymentMethods', 'initiatePayment',
+    ]);
+    checkoutSvcSpy.getBranches.and.returnValue(of([
+      { id: 'b1', nameEn: 'Main Branch', nameAr: 'الفرع الرئيسي' },
+      { id: 'b2', nameEn: 'Second Branch', nameAr: 'الفرع الثاني' },
+    ]));
+    checkoutSvcSpy.getDeliveryZones.and.returnValue(of([]));
+    checkoutSvcSpy.getPaymentMethods.and.returnValue(of([]));
+
+    await TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [
+        CheckoutPageComponent,
+        RouterTestingModule,
+        HttpClientTestingModule,
+        TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeTranslateLoader } }),
+      ],
+      providers: [
+        CartService,
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: API_BASE_URL, useValue: 'http://localhost' },
+        { provide: LanguageToggleService, useValue: mockLangToggle },
+        { provide: CheckoutService, useValue: checkoutSvcSpy },
+        { provide: ActivatedRoute, useValue: createRoute() },
+      ],
+    }).compileComponents();
+
+    const f = TestBed.createComponent(CheckoutPageComponent);
+    const c = f.componentInstance;
+    f.detectChanges();
+
+    expect(c.branches().length).toBe(2);
+    expect(c.selectedBranchId()).toBe('b1');
+    f.detectChanges();
+    const select = f.nativeElement.querySelector('#branchSel');
+    expect(select).toBeTruthy();
+  });
 
   it('shows online redirect note when non-cash method is selected and active', async () => {
     await TestBed.resetTestingModule();

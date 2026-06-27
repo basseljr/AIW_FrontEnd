@@ -23,6 +23,11 @@
           <span class="sa-badge sa-badge--info">{{ t.planName }}</span>
         }
       </div>
+      <div class="sa-tenant-detail__header-actions">
+        <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="impersonate()">
+          {{ 'tenant.impersonate' | translate }}
+        </button>
+      </div>
     </header>
 
     <nav class="sa-tenant-detail__tabs" role="tablist">
@@ -124,6 +129,8 @@
                 <p class="sa-payment-status__none">{{ 'tenant_detail.no_payment_configured' | translate }}</p>
               }
             </div>
+          } @else if (paymentSummaryLoaded()) {
+            <p class="sa-payment-status__none">{{ 'tenant_detail.no_payment_configured' | translate }}</p>
           } @else {
             <p class="sa-payment-status__none">{{ 'tenant_detail.payment_loading' | translate }}</p>
           }
@@ -241,7 +248,7 @@
       @case ('billing') {
         <div class="sa-card">
           <div class="sa-tenant-detail__actions sa-tenant-detail__actions--right">
-            <button class="sa-btn sa-btn--primary" type="button">{{ 'tenant.create_invoice' | translate }}</button>
+            <button class="sa-btn sa-btn--primary" type="button" (click)="openCreateInvoice()">{{ 'tenant.create_invoice' | translate }}</button>
           </div>
           <div class="sa-table-wrap">
             <table class="sa-table">
@@ -299,7 +306,7 @@
                     <td>{{ u.lastLoginAt ? (u.lastLoginAt | date: 'short') : '—' }}</td>
                     <td><span class="sa-badge" [class]="u.isActive ? 'sa-badge sa-badge--success' : 'sa-badge sa-badge--danger'">{{ u.isActive ? 'Active' : 'Inactive' }}</span></td>
                     <td>
-                      <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button">{{ 'tenant.users.reset_pw' | translate }}</button>
+                      <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button" (click)="openResetPasswordConfirm(u)">{{ 'tenant.users.reset_pw' | translate }}</button>
                     </td>
                   </tr>
                 } @empty {
@@ -357,7 +364,13 @@
                 <span class="sa-badge" [class]="d.sslIssued ? 'sa-badge sa-badge--success' : 'sa-badge sa-badge--warning'">
                   SSL {{ d.sslIssued ? '✓' : '✗' }}
                 </span>
-                <button class="sa-btn sa-btn--ghost sa-btn--sm" type="button">{{ 'tenant.domain.re_verify' | translate }}</button>
+                <button
+                  class="sa-btn sa-btn--ghost sa-btn--sm"
+                  type="button"
+                  [disabled]="verifyDomainSubmitting() === d.domain"
+                  (click)="reverifyDomain(d.domain)">
+                  {{ (verifyDomainSubmitting() === d.domain ? 'tenant.domain.verifying' : 'tenant.domain.re_verify') | translate }}
+                </button>
               </div>
             </div>
           } @empty {
@@ -368,3 +381,86 @@
     }
   }
 </div>
+
+@if (showInvoiceDialog()) {
+  <div class="sa-modal-overlay" (click)="showInvoiceDialog.set(false)">
+    <div class="sa-modal" (click)="$event.stopPropagation()">
+      <h2 class="sa-modal__title">{{ 'tenant.create_invoice' | translate }}</h2>
+      <div class="sa-modal__body">
+        <label class="sa-label">{{ 'invoice.form.type' | translate }}</label>
+        <select class="sa-input" [ngModel]="invoiceType()" (ngModelChange)="invoiceType.set($event)">
+          @for (opt of invoiceTypeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.labelKey | translate }}</option>
+          }
+        </select>
+        <label class="sa-label">{{ 'invoice.form.description' | translate }}</label>
+        <input class="sa-input" type="text" [ngModel]="invoiceDescription()" (ngModelChange)="invoiceDescription.set($event)" />
+        <label class="sa-label">{{ 'invoice.form.amount' | translate }} (KWD)</label>
+        <input class="sa-input" type="number" min="0" step="0.001" [ngModel]="invoiceAmount()" (ngModelChange)="invoiceAmount.set($event)" />
+        <label class="sa-label">{{ 'invoice.form.due_date' | translate }}</label>
+        <input class="sa-input" type="date" [ngModel]="invoiceDueDate()" (ngModelChange)="invoiceDueDate.set($event)" />
+        <label class="sa-label">{{ 'invoice.form.notes' | translate }}</label>
+        <textarea class="sa-input" rows="3" [ngModel]="invoiceNotes()" (ngModelChange)="invoiceNotes.set($event)"></textarea>
+        @if (invoiceError(); as err) {
+          <p class="sa-tenant-detail__form-error">{{ err | translate }}</p>
+        }
+      </div>
+      <div class="sa-modal__footer">
+        <button class="sa-btn sa-btn--ghost" type="button" (click)="showInvoiceDialog.set(false)">{{ 'common.cancel' | translate }}</button>
+        <button class="sa-btn sa-btn--primary" type="button" [disabled]="submittingInvoice()" (click)="submitInvoice()">
+          {{ 'invoice.form.submit' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (resetPasswordUser(); as confirmUser) {
+  <div class="sa-modal-overlay" (click)="cancelResetPassword()">
+    <div class="sa-modal" (click)="$event.stopPropagation()">
+      <h2 class="sa-modal__title">{{ 'tenant.users.reset_pw_confirm_title' | translate }}</h2>
+      <div class="sa-modal__body">
+        <p>{{ 'tenant.users.reset_pw_confirm_body' | translate: { email: confirmUser.email } }}</p>
+      </div>
+      <div class="sa-modal__footer">
+        <button class="sa-btn sa-btn--ghost" type="button" [disabled]="resetPasswordSubmitting()" (click)="cancelResetPassword()">{{ 'common.cancel' | translate }}</button>
+        <button class="sa-btn sa-btn--primary" type="button" [disabled]="resetPasswordSubmitting()" (click)="confirmResetPassword()">
+          {{ (resetPasswordSubmitting() ? 'tenant.users.reset_pw_sending' : 'tenant.users.reset_pw_confirm_action') | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (resetPasswordResult(); as tempPw) {
+  <div class="sa-modal-overlay" (click)="dismissResetPassword()">
+    <div class="sa-modal" (click)="$event.stopPropagation()">
+      <h2 class="sa-modal__title">{{ 'tenant.users.reset_pw_done' | translate }}</h2>
+      <div class="sa-modal__body">
+        <p>{{ 'tenant.users.reset_pw_hint' | translate }}</p>
+        <div class="sa-tenant-detail__temp-pw numeric-identifier">{{ tempPw }}</div>
+      </div>
+      <div class="sa-modal__footer">
+        <button class="sa-btn sa-btn--primary" type="button" (click)="dismissResetPassword()">{{ 'common.close' | translate }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (verifyDomainResult(); as dr) {
+  <div
+    class="sa-toast"
+    [class.sa-toast--success]="dr.verified"
+    [class.sa-toast--danger]="!dr.verified"
+    role="status"
+    aria-live="polite"
+    (click)="dismissVerifyDomain()">
+    <div class="sa-toast__icon">{{ dr.verified ? '✓' : '⚠' }}</div>
+    <div class="sa-toast__body">
+      <p class="sa-toast__title numeric-identifier">{{ dr.domain }}</p>
+      <p class="sa-toast__message">{{ dr.message }}</p>
+    </div>
+    <button class="sa-toast__close" type="button" aria-label="Dismiss" (click)="dismissVerifyDomain(); $event.stopPropagation()">×</button>
+  </div>
+}
+

@@ -164,3 +164,32 @@ export interface PaymentConfigTestResult {
   success: boolean;
   message: string;
 }
+
+// ── Danger Zone (M44) ──────────────────────────────────────────────────────────
+
+export interface DangerZoneStatus {
+  isStorefrontSuspended: boolean;
+  deletionRequestedAt: string | null;
+  deletionScheduledAt: string | null;
+}
+
+// ── Bank Details ──────────────────────────────────────────────────────────────
+
+export interface BankDetails {
+  accountHolderName: string;
+  bankName: string;
+  iban: string;
+  accountNumber: string;
+  swiftBic: string | null;
+  bankEmail: string | null;
+}
+
+// ── Integration Settings ───────────────────────────────────────────────────────
+
+export interface IntegrationSettings {
+  googleAnalyticsId: string | null;
+  facebookPixelId: string | null;
+  whatsappBusinessNumber: string | null;
+  customDomain: string | null;
+  webhookUrl: string | null;
+}

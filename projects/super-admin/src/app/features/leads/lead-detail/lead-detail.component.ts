@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { SuperAdminApiService } from '../../../core/services/super-admin-api.service';
-import { LeadDetail, LeadStage } from '../../../core/models/super-admin-api.models';
+import { ConvertLeadRequest, LeadDetail, LeadNote, LeadStage, SubscriptionPlan } from '../../../core/models/super-admin-api.models';
 
 const STAGE_LABELS: Record<LeadStage, string> = {
   new: 'leads.stage.new',
@@ -14,9 +14,26 @@ const STAGE_LABELS: Record<LeadStage, string> = {
   building: 'leads.stage.building',
   preview_sent: 'leads.stage.preview_sent',
   approved: 'leads.stage.approved',
-  payment_received: 'leads.stage.approved',
+  payment_received: 'leads.stage.payment_received',
   live: 'leads.stage.live',
   lost: 'leads.stage.lost',
+};
+
+// Maps each stage to the single valid next stage in the pipeline.
+const NEXT_STAGE: Partial<Record<LeadStage, LeadStage>> = {
+  new: 'contacted',
+  contacted: 'meeting_scheduled',
+  meeting_scheduled: 'building',
+  building: 'preview_sent',
+  preview_sent: 'approved',
+};
+
+const NEXT_STAGE_LABEL: Partial<Record<LeadStage, string>> = {
+  new: 'lead.action.mark_contacted',
+  contacted: 'lead.action.schedule_demo',
+  meeting_scheduled: 'lead.action.mark_building',
+  building: 'lead.action.send_proposal',
+  preview_sent: 'lead.action.mark_approved',
 };
 
 const LOST_REASONS = ['price', 'competitor', 'not_ready', 'no_response', 'other'];
@@ -44,13 +61,24 @@ export class LeadDetailComponent implements OnInit {
   readonly convertSubdomain = signal('');
   readonly convertPlanId = signal('');
   readonly converting = signal(false);
+  readonly plans = signal<SubscriptionPlan[]>([]);
 
   readonly showLostDialog = signal(false);
   readonly lostReason = signal('');
 
-  readonly stages = Object.keys(STAGE_LABELS) as LeadStage[];
+  readonly stages = (Object.keys(STAGE_LABELS) as LeadStage[]).filter(s => s !== 'payment_received');
   readonly stageLabels = STAGE_LABELS;
   readonly lostReasons = LOST_REASONS;
+
+  readonly nextStage = computed<LeadStage | null>(() => {
+    const status = this.lead()?.status;
+    return status ? (NEXT_STAGE[status] ?? null) : null;
+  });
+
+  readonly nextStageLabel = computed<string | null>(() => {
+    const status = this.lead()?.status;
+    return status ? (NEXT_STAGE_LABEL[status] ?? null) : null;
+  });
 
   ngOnInit(): void {
     this.load();
@@ -62,7 +90,7 @@ export class LeadDetailComponent implements OnInit {
     this.loading.set(true);
     this.api.getLead(id).subscribe({
       next: (l) => {
-        this.lead.set(l);
+        this.lead.set(this.parseIntakeNotes(l));
         this.convertSubdomain.set(this.suggestSubdomain(l.businessName));
         this.loading.set(false);
       },
@@ -98,6 +126,9 @@ export class LeadDetailComponent implements OnInit {
 
   markWon(): void {
     this.showConvertDialog.set(true);
+    if (this.plans().length === 0) {
+      this.api.listPlans().subscribe({ next: (p) => this.plans.set(p) });
+    }
   }
 
   markLost(): void {
@@ -122,11 +153,17 @@ export class LeadDetailComponent implements OnInit {
     const subdomain = this.convertSubdomain().trim();
     if (!subdomain) return;
     this.converting.set(true);
-    this.api.convertLead(lead.id, {
+
+    const body: Record<string, unknown> = {
       subdomain,
-      planId: this.convertPlanId(),
       businessType: lead.businessType,
-    }).subscribe({
+    };
+    const planId = this.convertPlanId().trim();
+    if (planId.length > 0) {
+      body['planId'] = planId;
+    }
+
+    this.api.convertLead(lead.id, body as unknown as ConvertLeadRequest).subscribe({
       next: (res) => {
         this.converting.set(false);
         this.showConvertDialog.set(false);
@@ -138,5 +175,22 @@ export class LeadDetailComponent implements OnInit {
 
   private suggestSubdomain(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  }
+
+  private parseIntakeNotes(l: LeadDetail): LeadDetail {
+    if (!l.notes) return l;
+    try {
+      const parsed = JSON.parse(l.notes);
+      if (Array.isArray(parsed)) {
+        const extra: LeadNote[] = parsed.map((n: Record<string, unknown>) => ({
+          id: String(n['Id'] ?? n['id'] ?? ''),
+          text: String(n['Text'] ?? n['text'] ?? ''),
+          authorName: String(n['AuthorName'] ?? n['authorName'] ?? ''),
+          createdAt: String(n['CreatedAt'] ?? n['createdAt'] ?? ''),
+        }));
+        return { ...l, notesList: [...extra, ...l.notesList], notes: null };
+      }
+    } catch { /* not JSON, display as plain text */ }
+    return l;
   }
 }
